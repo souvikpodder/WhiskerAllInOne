@@ -7,5 +7,5 @@
 	"visibility"		"2"
 	"title"		"Whisker All-In-One Tweaks"
 	"description"		"Floating in-game-styled live configuration menu (F8 or top-left Tweaks button) for whisker speed, carry capacity, productivity, debuffs, crops & soil, tree cutting, stone/ore mining, separate wood and ore/stone drop yields, farm rocks, earthworks fill speed and storage, industry, research, education, mining shaft ladders/stairs/slides/elevators, and tool wear."
-	"changenote"		"v1.1.2 - Space keeps pausing and resuming the game while using Tweaks and after the panel closes."
+	"changenote"		"v1.1.3 - Accelerated climbs now end at the same tile center as normal ladder travel."
 }

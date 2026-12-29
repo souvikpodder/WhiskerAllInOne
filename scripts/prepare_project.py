@@ -51,6 +51,15 @@ def expose_pins(objects):
         raise ValueError("Unexpected ladder release interface")
     release["function_flags"] += " | FUNC_BlueprintCallable"
 
+    # A normal climb ends on the tile center. Let the single-agent release use
+    # those same XY coordinates without replacing the ladder's climber array.
+    climber = objects["/Script/ProjectArco.AgentState_Climber"]
+    dest, = (p for p in climber["properties"] if p["name"] == "destination")
+    if (dest.get("struct") != "/Script/CoreUObject.Vector" or dest["size"] != 24
+            or "CPF_EditConst" not in dest["flags"]):
+        raise ValueError("Unexpected ladder destination")
+    dest["flags"] = dest["flags"].replace(" | CPF_EditConst", "")
+
     state = objects["/Script/ProjectArco.AgentState"]
     offset, = (p for p in state["properties"] if p["name"] == "animationPositionOffset")
     if offset.get("struct") != "/Script/CoreUObject.Vector" or offset["size"] != 24:

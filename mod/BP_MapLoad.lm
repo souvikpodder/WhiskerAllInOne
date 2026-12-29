@@ -737,15 +737,18 @@ private fn CollectClimbExits(mult: float) -> map<Prototype_Agent, Ladder> {
     }
     for ladder in Sys.m_worldMeta.ladders_components_ticking {
         if KismetSystemLibrary.IsValid(ladder) {
-            let start = ladder.m_data.groundPos.Z
-            for climb in ladder.m_data.m_climbingAgents {
+            let base = ladder.m_data.groundPos
+            for climb, i in ladder.m_data.m_climbingAgents {
                 let ag = climb.Agent
                 if KismetSystemLibrary.IsValid(ag) {
                     let direction = if climb.wantGoDown { -1.0 } else { 1.0 }
-                    let height = (climb.destination.Z - start) * direction
-                    let covered = (ag.m_state.position.Z - start) * direction
+                    let height = (climb.destination.Z - base.Z) * direction
+                    let covered = (ag.m_state.position.Z - base.Z) * direction
                     if covered > 0.0 && covered < height {
                         if covered * mult >= height {
+                            // Normal exits use the tile center and destination Z. The
+                            // single-agent exit would otherwise keep the rung offset.
+                            ladder.m_data.m_climbingAgents[i].destination = Vector(X: base.X, Y: base.Y, Z: climb.destination.Z)
                             exits.Add(ag, ladder)
                         } else {
                             let offset = ag.m_state.animationPositionOffset

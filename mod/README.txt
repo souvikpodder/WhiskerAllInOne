@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.2
+Whisker All-In-One Tweaks v1.1.3
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:

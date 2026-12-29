@@ -200,9 +200,10 @@ ladder_data = get(ladder, "m_data")
 def set_climb(down=False):
     target = 50 if down else 150
     ladder_data.import_text(
-        f'(groundPos=(Z=100),m_climbingAgents=((Agent="{agent.get_path_name()}",'
-        f'destination=(Z={target}),wantGoDown={down})))')
-    assert get(get(ladder_data, "m_climbingAgents")[0], "Agent") == agent
+        '(groundPos=(X=12,Y=28,Z=100),m_climbingAgents=('
+        '(destination=(X=7,Y=8,Z=150)),'
+        f'(Agent="{agent.get_path_name()}",destination=(X=10,Y=20,Z={target}),wantGoDown={down})))')
+    assert get(get(ladder_data, "m_climbingAgents")[1], "Agent") == agent
 
 
 def check_climb(z, mult, should_exit, display_offset):
@@ -211,6 +212,14 @@ def check_climb(z, mult, should_exit, display_offset):
     assert len(exits) == int(should_exit), (z, mult, exits)
     if should_exit:
         assert exits[agent] == ladder
+    climbers = get(ladder_data, "m_climbingAgents")
+    if len(climbers):
+        assert get(climbers[0], "destination") == u.Vector(7, 8, 150)
+        dest = get(climbers[1], "destination")
+        close(dest.z, 50 if get(climbers[1], "wantGoDown") else 150)
+        if should_exit:
+            close(dest.x, 12)
+            close(dest.y, 28)
     close(get(state, "position").z, z)
     offset = get(state, "animationPositionOffset")
     close(offset.x, 3)
@@ -223,9 +232,12 @@ put(state, "animationPositionOffset", u.Vector(3, 4, 5))
 check_climb(100, 21, False, 5)
 for _ in range(2):
     check_climb(102.3, 21, False, 51)
+assert get(get(ladder_data, "m_climbingAgents")[1], "destination") == u.Vector(10, 20, 150)
 check_climb(102.4, 21, True, 5)
+set_climb()
 check_climb(112.4, 4, False, 42.2)
 check_climb(112.5, 4, True, 5)
+set_climb()
 check_climb(149, 1, False, 5)
 check_climb(149, 0.5, False, 5)
 set_climb(down=True)
@@ -247,7 +259,7 @@ check_climb(101, 4, False, 8)
 # Don't restore a stale offset if the game has already taken over animation.
 put(state, "animationPositionOffset", u.Vector(3, 4, 9))
 check_climb(101, 1, False, 9)
-u.log("WWTEST ladder ascent, descent, 21x threshold and cleanup passed")
+u.log("WWTEST ladder ascent, descent, 21x threshold, centered exits and cleanup passed")
 
 # The field simulation normally performs these rock reductions between polls.
 terrain = get(systems, "m_terrain")
