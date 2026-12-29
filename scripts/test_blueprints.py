@@ -85,6 +85,51 @@ settings = get(mod, "Settings")
 assert len(settings) == 20
 assert settings["earthworksStorage"] == 21
 
+# Exercise the panel's actual registrations with in-memory Slate controls.
+panel_path = "/Game/Mods/WhiskerAllInOne/WBP_ConfigPanel.WBP_ConfigPanel_C"
+panel = cdo(panel_path)
+for widget in u.ObjectIterator():
+    if not u.Object.get_path_name(widget).startswith(panel_path + ":WidgetTree."):
+        continue
+    name = u.Object.get_name(widget)
+    if widget.get_class().get_name() == "WBP_MultiplierRow_C":
+        for prop, control in (("ValueSlider", u.Slider), ("ValueText", u.TextBlock),
+                              ("LabelText", u.TextBlock)):
+            library.call_method("SetObjectPropertyByName", args=(widget, prop, u.new_object(control)))
+    elif not (name.startswith("Reset") or name == "CloseButton"):
+        continue
+    library.call_method("SetObjectPropertyByName", args=(panel, name, widget))
+
+panel.call_method("Construct")
+rows = get(panel, "RowsByKey")
+assert set(rows.keys()) == set(settings.keys())
+for key, control in rows.items():
+    assert get(control, "Key") == key
+    assert str(get(get(control, "LabelText"), "Text"))
+    low, high, step = 0.5, 21, 0.5
+    if key == "earthworksStorage":
+        low, high, step = 13, 233, 1
+    elif key in ("toolWear", "debuffScale"):
+        low, high, step = 0, 2, 0.1
+    slider = get(control, "ValueSlider")
+    for prop, expected in (("MinValue", low), ("MaxValue", high), ("StepSize", step),
+                           ("Value", settings[key])):
+        close(get(slider, prop), expected)
+    control.call_method("BeginSliderDrag")
+    control.call_method("HandleSliderChanged", args=(high + step,))
+    if get(control, "DeferChange"):
+        close(get(control, "PendingValue"), high)
+    if key == "earthworksSpeed":
+        assert get(control, "DeferChange")
+    expected = str(high) if key == "earthworksStorage" else f"{high:.1f}x"
+    assert str(get(get(control, "ValueText"), "Text")) == expected, key
+    control.call_method("EndSliderDrag")
+    control.call_method("HandleResetClicked")
+    close(get(slider, "Value"), settings[key])
+    expected = "Auto" if key == "earthworksStorage" else "1.0x"
+    assert str(get(get(control, "ValueText"), "Text")) == expected, key
+u.log("WWTEST all 20 compiled panel rows, ranges, labels and resets passed")
+
 
 def expect_stats(speed, capacity, work):
     close(get(state, "derived_speedPercent"), speed)
@@ -149,6 +194,25 @@ get(world, "m_terraformCells").add(cell)
 settings["earthworksSpeed"] = 7.0
 run("ApplyEarthworks")
 close(get(cell, "workTimePerCycle"), 2)
+fill_cells = get(world, "m_terraformCells")
+fill_kind = u.load_class(None, "/Script/ProjectArco.TerraformCell")
+other_cell = u.new_object(fill_kind)
+put(other_cell, "workTimePerCycle", 10.0)
+fill_cells.add(other_cell)
+run("RefreshFillCells")
+close(get(other_cell, "workTimePerCycle"), 10 / 7)
+fill_cells.discard(other_cell)
+replacement = u.new_object(fill_kind)
+put(replacement, "workTimePerCycle", 10.0)
+fill_cells.add(replacement)
+put(cell, "workTimePerCycle", 1.75)
+run("RefreshFillCells")
+close(get(cell, "workTimePerCycle"), 1.75)
+close(get(replacement, "workTimePerCycle"), 10 / 7)
+settings["earthworksSpeed"] = 21.0
+run("ApplyCategory", args=("earthworksSpeed",))
+close(get(replacement, "workTimePerCycle"), 10 / 21)
+close(get(cell, "workTimePerCycle"), 14 / 21)
 u.log("WWTEST earthworks passed")
 
 industry = cdo("Industry")
@@ -170,9 +234,20 @@ put(industry, "m_activeRecipeKey", "recipe.basicResearch")
 put(recipe, "baseRecipeTime", 144.0)
 run("ApplyIndustryComponents")
 close(get(recipe, "baseRecipeTime"), 48)
+research = get(systems, "m_researchState")
+research.import_text("(activeResearch=test.tech,activeResearchTier=2,activeResearchRequiredProgress=3300)")
+run("RefreshResearchTarget", args=("other.tech", 9))
+close(get(research, "activeResearchRequiredProgress"), 3300)
+run("RefreshResearchTarget", args=("test.tech", 11))
+close(get(research, "activeResearchRequiredProgress"), 1100)
+close(get(research, "activeResearchTier"), 2)
+run("RefreshResearchTarget", args=("test.tech", 33))
+close(get(research, "activeResearchRequiredProgress"), 3300)
 u.log("WWTEST industry passed")
 
 chop = cdo("Choppable")
+put(chop, "ResourceType", "wood")
+put(chop, "currentChopTimeRemaining", 5.0)
 get(world, "harvestableComponents").add(chop)
 settings["treeChopSpeed"] = 5.0
 settings["woodYield"] = 4.0
@@ -181,6 +256,7 @@ settings["stoneMineSpeed"] = 2.0
 settings["oreMineSpeed"] = 2.5
 run("ApplyChoppables")
 close(get(chop, "baseChopTime"), 1.0)
+close(get(chop, "currentChopTimeRemaining"), 1.0)
 close(get(chop, "nReturnedOnChop"), 8)
 close(get(chop, "baseToolWear"), 0.0125)
 put(chop, "bMineable", True)
@@ -196,6 +272,12 @@ u.log("WWTEST harvesting passed")
 ladder = cdo("Ladder")
 stairs = cdo("Stairs")
 slide = cdo("Slide")
+elevators = cdo("ElevatorSystem")
+elevator = cdo("Elevator")
+library.call_method("SetObjectPropertyByName", args=(systems, "m_elevatorSystem", elevators))
+get(elevators, "m_elevatorShafts").append(elevator)
+put(elevator, "m_platformMaxSpeed", 120.0)
+put(elevator, "m_platformAccel", 50.0)
 get(world, "ladders_components").add(ladder)
 get(world, "ladders_components_ticking").add(ladder)
 get(world, "stairs_components").add(stairs)
@@ -206,6 +288,8 @@ close(get(ladder, "ladderSpeedMult"), 4.0)
 close(get(ladder, "timeBetweenClimbers"), 0.5)
 close(get(get(stairs, "m_config"), "m_stairBaseSpeed"), 240)
 close(get(slide, "m_maxSpeed"), 840)
+close(get(elevator, "m_platformMaxSpeed"), 480)
+close(get(elevator, "m_platformAccel"), 200)
 put(slide, "m_maxSpeed", 800)
 run("RefreshTransport", args=(True,))
 close(get(slide, "m_maxSpeed"), 800)
@@ -215,8 +299,12 @@ for method in ("ApplyChoppables", "ApplyIndustryComponents", "ApplyTransport", "
 close(get(chop, "baseChopTime"), 5.0)
 close(get(chop, "nReturnedOnChop"), 2)
 close(get(cell, "workTimePerCycle"), 14)
+close(get(replacement, "workTimePerCycle"), 10)
+assert not len(get(mod, "KnownFillCells"))
 close(get(ladder, "ladderSpeedMult"), 1.0)
 close(get(slide, "m_maxSpeed"), 210)
+close(get(elevator, "m_platformMaxSpeed"), 120)
+close(get(elevator, "m_platformAccel"), 50)
 close(get(recipe, "baseRecipeTime"), 144)
 close(get(industry, "m_baseToolWear"), 0.02)
 u.log("WWTEST transport and reset passed")
@@ -365,14 +453,10 @@ new = stone_target()
 targets.add(new)
 put(untouched, "baseChopTime", 3.25)
 library.call_method("SetBoolPropertyByName", args=(mod, "IsReady", True))
-for _ in range(3):
-    run("OnConstructionSpawned", args=(agent,))
-    run("OnBuildingSpawned", args=(agent,))
 get(world, "ladders_components_ticking").discard(ladder)
 run("ReceiveTick", args=(1.0,))
 close(get(new, "baseChopTime"), 1)
 close(get(untouched, "baseChopTime"), 3.25)
-assert not get(mod, "BuildingsChanged")
 assert len(get(mod, "PendingChops")) == 0
 group = [stone_target() for _ in range(65)]
 for item in group:
@@ -629,3 +713,100 @@ mesh.import_text("(Locations=())")
 run("CollectYieldPreview", args=(2.0,))
 assert amounts() == [2] * 80
 u.log("WWTEST native mining drag and hover coordinates passed")
+
+# Use the actual game templates. The mining indicator's default duration is
+# different from the resource overrides that the worker uses in play.
+def harvest_template(asset):
+    path = "/Game/GridActors/" + asset + "." + asset.split("/")[-1] + "_C"
+    assert u.load_class(None, path)
+    return u.find_object(None, path + ":Choppable_GEN_VARIABLE")
+
+
+def timed_target(template, resource, duration, mineable):
+    item = u.new_object(kind)
+    put(item, "bMineable", mineable)
+    put(item, "ResourceType", resource)
+    put(item, "baseChopTime", get(template, "baseChopTime"))
+    put(item, "oreChopTimes", get(template, "oreChopTimes"))
+    put(item, "currentChopTimeRemaining", duration)
+    return item
+
+
+def expect_timer(item, duration, remaining):
+    close(run("ChopDuration", args=(item,)), duration)
+    close(get(item, "currentChopTimeRemaining"), remaining)
+
+
+run("InitDefaultSettings")
+mine = harvest_template("Mine/MineIndicator")
+overrides = get(mine, "oreChopTimes")
+close(overrides["stone"], 21)
+close(overrides["ironore"], 55)
+settings["stoneMineSpeed"] = 21.0
+settings["oreMineSpeed"] = 5.0
+settings["treeChopSpeed"] = 2.0
+for resource, original in list(overrides.items()) + [("tinore", get(mine, "baseChopTime"))]:
+    mult = 21 if str(resource).lower() == "stone" else 5
+    item = timed_target(mine, resource, original, True)
+    for _ in range(2):
+        run("ApplyOneChoppable", args=(item,))
+        expect_timer(item, original / mult, original / mult)
+    put(item, "currentChopTimeRemaining", original / (mult * 4))
+    run("ApplyOneChoppable", args=(item,))
+    expect_timer(item, original / mult, original / (mult * 4))
+    key = "stoneMineSpeed" if mult == 21 else "oreMineSpeed"
+    for speed in (0.5, 1.0):
+        settings[key] = speed
+        run("ApplyOneChoppable", args=(item,))
+        expect_timer(item, original / speed, original / (4 * speed))
+    settings[key] = mult
+
+library.call_method("SetBoolPropertyByName", args=(mod, "LoadingChops", True))
+for seconds, expected in ((21.0, 1.0), (10.5, 0.5), (0.32, 0.32), (0.0, 0.0), (-0.54, -0.54)):
+    item = timed_target(mine, "stone", seconds, True)
+    run("ApplyOneChoppable", args=(item,))
+    expect_timer(item, 1, expected)
+library.call_method("SetBoolPropertyByName", args=(mod, "LoadingChops", False))
+for asset in ("tree", "berries", "flax"):
+    template = harvest_template("decor/" + asset)
+    resource = get(template, "ResourceType")
+    original = get(template, "baseChopTime")
+    item = timed_target(template, resource, original, False)
+    for speed in (21.0, 0.5, 1.0):
+        settings["treeChopSpeed"] = speed
+        run("ApplyOneChoppable", args=(item,))
+        expected = original / speed if asset == "tree" else original
+        expect_timer(item, expected, expected)
+u.log("WWTEST game mining and plant templates, first work cycle, partial work, load and reset passed")
+
+# Compare the compiled calculations with the actual shipped data, including
+# positive recipe times, free unlocks and every education duration row.
+def data_column(asset, column):
+    table = u.load_asset("/Game/Data/" + asset)
+    names = u.DataTableFunctionLibrary.get_data_table_row_names(table)
+    values = u.DataTableFunctionLibrary.get_data_table_column_as_string(table, column)
+    assert names and len(names) == len(values), (asset, column)
+    return {str(key): float(value) for key, value in zip(names, values)}
+
+
+recipes = data_column("AssetLookups/IndustryRecipes", "recipeTime")
+costs = data_column("AssetLookups/TechUnlocksV2", "scienceCost")
+tunes = data_column("SystemTunes", "FloatValue")
+education = [name for name in tunes if name.startswith("education") and name.endswith("Duration")]
+assert len(education) == 7, education
+research_rows = {"recipe.basicResearch", "recipe.advancedResearch"}
+assert research_rows.issubset(recipes)
+for crafting, science, study in ((2.0, 3.0, 19.5), (0.5, 21.0, 0.5), (1.0, 1.0, 1.0)):
+    settings["industrySpeed"] = crafting
+    settings["researchSpeed"] = science
+    settings["educationSpeed"] = study
+    for key, t in recipes.items():
+        speed = science if key in research_rows else crafting
+        expected = max(1, math.floor(t / speed + 0.5)) if t > 0 else t
+        close(run("RecipeTime", args=(key, int(t))), expected)
+    for cost in set(costs.values()):
+        expected = max(1, math.floor(cost / science + 0.5)) if cost > 0 else cost
+        close(run("ScienceCost", args=(int(cost),)), expected)
+    for key in education:
+        close(run("EducationDuration", args=(tunes[key],)), max(1, tunes[key] / study))
+u.log(f"WWTEST mounted data: {len(recipes)} recipes, {len(costs)} unlocks, {len(education)} education rows passed")

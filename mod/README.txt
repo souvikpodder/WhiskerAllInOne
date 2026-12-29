@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.6
+Whisker All-In-One Tweaks v1.1.7
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -7,12 +7,12 @@ Features:
 - Draggable floating configuration menu styled to match Whiskerwood
 - Direct whisker stat changes without the repeated world-effect notification
 - Live multipliers saved per colony (ModAPI WriteModSaveData) and cleanly restored on map exit
-- Harvest speeds, yields, tool wear, industry and research preview while dragging and apply on release.
+- Harvest speeds, yields, fill speed, tool wear, industry and research preview while dragging and apply on release.
 
 Sliders:
 [WHISKERS]
 - Movement Speed: 0.5x - 21.0x (default 1.0x)
-- Carry Bonus Multiplier: 0.5x - 21.0x (default 1.0x)
+- Carry Capacity: 0.5x - 21.0x (default 1.0x), including bonuses
 - Work Productivity: 0.5x - 21.0x (default 1.0x)
 - Debuff Penalty Scale: 0.0x - 2.0x (default 1.0x)
 
@@ -25,8 +25,10 @@ Sliders:
 
 [FORESTRY, MINING & EARTHWORKS]
 - Tree Cutting Speed: 0.5x - 21.0x (default 1.0x)
+  Applies to woodcutting. Planted wood uses the farm system.
 - Stone Mining Speed: 0.5x - 21.0x (default 1.0x)
 - Ore Mining Speed: 0.5x - 21.0x (default 1.0x)
+  Stone and ore have separate speeds. Cutting and mining preserve work in progress.
 - Wood Drop Yield: 0.5x - 21.0x (default 1.0x)
   Applies to wild trees. Use Crop Harvest Yield for planted trees.
 - Ore & Stone Drop Yield: 0.5x - 21.0x (default 1.0x)
@@ -34,12 +36,15 @@ Sliders:
   Large selections update in batches. The game stores up to 255 per cell.
   Reset yields to 1x and save before removing the mod to restore supplies.
 - Earthworks Fill Speed: 0.5x - 21.0x (default 1.0x)
+  Applies when a worker starts a fill cycle. Stone deliveries and travel take their usual time.
 - Earthworks Stone Storage: 13 - 233 (21 selects Auto to restore each camp's original capacity)
   Reducing capacity protects stored stone and incoming deliveries.
 
 [INDUSTRY, RESEARCH & TRANSPORT]
 - Industry / Crafting Speed: 0.5x - 21.0x (default 1.0x)
+  Applies from the next production cycle.
 - Research Speed / Cost: 0.5x - 21.0x (default 1.0x)
+  Speeds up science production and reduces unlock costs, including the selected technology.
 - Education / Guild Speed: 0.5x - 21.0x (default 1.0x)
 - Ladder, Stair & Transport: 0.5x - 21.0x (default 1.0x) - mining ladders, stairs, slides, elevators
 - Tool Wear Rate: 0.0x - 2.0x (default 1.0x), for harvesting and industry

@@ -38,11 +38,11 @@ def bench(name, action, count=13, repeat=1, prepare=None):
 
 
 # Snapshot-sized synthetic workload. No player files or game process needed.
-cfg = dict(whiskers=96, choppables=2876, ladders=440, active=8, stairs=111, industries=9)
+cfg = dict(whiskers=96, choppables=2876, ladders=440, active=8, stairs=111, industries=9, fills=4134)
 cfg["settings"] = dict(moveSpeed=21, workSpeed=21, carryCap=21, treeChopSpeed=21,
                        stoneMineSpeed=21, oreMineSpeed=21, woodYield=1.5, oreYield=1.5,
                        rockClearSpeed=3, cropGrowth=3, industrySpeed=3, researchSpeed=3,
-                       earthworksStorage=231)
+                       earthworksStorage=231, earthworksSpeed=21)
 mod = u.get_default_object(u.load_class(None, "/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C"))
 sys = u.get_default_object(cls("ArcoSystems"))
 library = u.get_default_object(u.SystemLibrary)
@@ -66,6 +66,7 @@ state = get(agent, "m_state")
 get(state, "modifierState").import_text('(activeModifiers_all=(("test.a",(speedMod=-20)),("test.b",(carryMod=1)),("test.c",(productivityMod=10))))')
 refs = []
 for field, name, size in [("mineHarvestables", "Choppable", cfg["choppables"]),
+                          ("m_terraformCells", "TerraformCell", cfg["fills"]),
                           ("stairs_components", "Stairs", cfg["stairs"]),
                           ("ladders_components", "Ladder", cfg["ladders"]),
                           ("industries_components", "Industry", cfg["industries"])]:
@@ -77,6 +78,8 @@ for field, name, size in [("mineHarvestables", "Choppable", cfg["choppables"]),
         items.add(obj)
     assert len(items) == size
 chops = get(world, "mineHarvestables")
+for obj in get(world, "m_terraformCells"):
+    obj.set_editor_property("workTimePerCycle", 10.0)
 for obj in chops:
     obj.set_editor_property("bMineable", True)
     obj.set_editor_property("ResourceType", "stone")
@@ -92,6 +95,8 @@ terrain = get(sys, "m_terrain")
 terrain.import_text("(FarmCells=(" + ",".join("(CellIndex=0,FieldIndex=0)" for _ in range(404)) + "),FarmFields=((RemovingRocksActive=0)),Cells=((Rocks=10)))")
 u.log(f"WWPERF {len(chops)} targets, {len(ladders)} ladders, {len(active)} active, {len(population)} population")
 run("ApplyChoppables")
+run("ApplyEarthworks")
+assert len(get(mod, "KnownFillCells")) == cfg["fills"]
 run("ApplyTransport")
 run("ApplyAgentModifiers")
 library.call_method("SetBoolPropertyByName", args=(mod, "IsReady", True))
@@ -127,10 +132,11 @@ sync()
 frame()
 bench("ladder check 1x", lambda: run("UpdateLadderClimbs"), repeat=200)
 bench("normal frames 1x", frame, count=180)
-bench("construction callback", lambda: run("OnConstructionSpawned", args=(agent,)), count=9)
 bench("steady sync 1x", frame, prepare=sync)
 bench("ladder traffic sync 1x", frame, prepare=traffic)
 bench("mining removal sync 1x", frame, prepare=mined)
+bench("fill slider commit", lambda: run("ApplyEarthworks"), count=5)
+bench("unchanged fill set", lambda: run("RefreshFillCells"))
 settings["transportSpeed"] = 21.0
 run("ApplyTransport")
 bench("one climber 21x", lambda: run("UpdateLadderClimbs"), repeat=25)

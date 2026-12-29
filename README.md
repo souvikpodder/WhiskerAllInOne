@@ -14,7 +14,7 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 
 | Category | Controls | Range |
 | --- | --- | --- |
-| Whiskers | Movement Speed, Carry Bonus Multiplier, Work Productivity | 0.5×–21× |
+| Whiskers | Movement Speed, Carry Capacity, Work Productivity | 0.5×–21× |
 | Whiskers | Debuff Penalty Scale | 0×–2× |
 | Crops & Farming | Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed | 0.5×–21× |
 | Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore & Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
@@ -24,7 +24,13 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 
 Multipliers default to 1×. **Auto** leaves storage under the game's control or restores the capacity captured before the first adjustment. Lowering the limit preserves stored stone and reserved deliveries. The cap falls as the camp empties. If Groundworks+ controls this setting, leave it on Auto here.
 
-Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs.
+Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs, including the selected technology. The [slider audit](SLIDER_AUDIT.md) lists what each setting affects and how it was checked.
+
+### Work speed
+
+Tree Cutting Speed applies to woodcutting. Wild berries and flax keep their normal harvesting times. Planted trees grow as farm crops. Stone Mining Speed controls plain stone, while Ore Mining Speed controls deposits such as iron, coal and gold. Moving or resetting these sliders keeps the fraction of work left in the current cycle.
+
+Earthworks Fill Speed changes the duration assigned when a worker begins a fill cycle. Industry and science production also pick up new durations on the next cycle. Travel, deliveries and the number of fill cycles still affect total job time.
 
 ### Harvest and mining yields
 
@@ -44,7 +50,7 @@ Patch 35 advances climbers at a fixed rate. The mod measures each active whisker
 
 The mod checks for new harvesting and transport components once a second while their respective tweaks are active. Resetting harvesting speeds, yields and tool wear stops the harvesting scan. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets and selection previews are each processed up to 32 per frame. The preview also works while paused.
 
-Harvesting speeds, yields, tool wear, industry and research preview while dragging and apply on release. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain and buildings without rewriting static tables.
+Harvesting speeds, yields, fill speed, tool wear, industry and research preview while dragging and apply on release. While fill speed is active, each routine check updates only newly registered fill cells. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain without rewriting static tables.
 
 ## Build and test
 
@@ -60,11 +66,11 @@ Run from this repository in PowerShell.
 
 The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`. Override them with `-ProjectDir` and `-UECmd`.
 
-Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes eight fields and the single-agent ladder exit function in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
+Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes the required fields and the single-agent ladder exit function in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
 The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. Ladder tests check exit timing in both directions, queued whiskers and animation cleanup. The modkit has no native colony simulation. Before publishing, compare a single climb at 1× and 21× in the game, check that the whisker continues its job, and verify the HUD, day changes, new arrivals, education, research costs and save/reload.
 
-For repeatable timings, run the following from the repository after building. The benchmark uses synthetic editor objects for 96 population entries, 2,876 targets, 440 ladders and 111 stairs. It times Blueprint calls with a simulated 60 Hz interval. It excludes rendering, native pathfinding and actual ladder exits. Look for `WWPERF` in the editor log.
+For repeatable timings, run the following from the repository after building. The benchmark uses synthetic editor objects for 96 population entries, 2,876 targets, 4,134 fill cells, 440 ladders and 111 stairs. It times Blueprint calls with a simulated 60 Hz interval. It excludes rendering, native pathfinding and actual ladder exits. Look for `WWPERF` in the editor log.
 
 ```powershell
 $project = 'D:\Whiskerwood-Project\Intermediate\WhiskerAllInOne\Whiskerwood.uproject'

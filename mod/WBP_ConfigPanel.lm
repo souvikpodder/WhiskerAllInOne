@@ -99,7 +99,7 @@ on Construct {
     ResetIndBtn.OnClicked.bind(HandleResetInd)
 
     RegisterRow("moveSpeed", RowMoveSpeed, "Movement Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
-    RegisterRow("carryCap", RowCarryCap, "Carry Bonus Multiplier", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("carryCap", RowCarryCap, "Carry Capacity", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("workSpeed", RowWorkSpeed, "Work Productivity", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("debuffScale", RowDebuffScale, "Debuff Penalty Scale", 0.0, 2.0, 0.1, 1.0, 1.0, false, "x")
 

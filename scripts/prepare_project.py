@@ -23,6 +23,7 @@ PINS = {
     "ResourceStockpileSlot": {"capacity": "IntProperty"},
     "Industry": {"m_baseToolWear": "FloatProperty"},
     "IndustryRecipe": {"baseRecipeTime": "FloatProperty"},
+    "ResearchState": {"activeResearchRequiredProgress": "IntProperty"},
 }
 
 
@@ -59,6 +60,14 @@ def expose_pins(objects):
             or "CPF_EditConst" not in dest["flags"]):
         raise ValueError("Unexpected ladder destination")
     dest["flags"] = dest["flags"].replace(" | CPF_EditConst", "")
+
+    # Creation has already filled this countdown before the mod sees a target.
+    chop = objects["/Script/ProjectArco.Choppable"]
+    timer, = (p for p in chop["properties"] if p["name"] == "currentChopTimeRemaining")
+    if (timer["type"] != "FloatProperty" or timer["size"] != 4
+            or "CPF_EditConst" not in timer["flags"]):
+        raise ValueError("Unexpected chopping countdown")
+    timer["flags"] = timer["flags"].replace(" | CPF_EditConst", "")
 
     state = objects["/Script/ProjectArco.AgentState"]
     offset, = (p for p in state["properties"] if p["name"] == "animationPositionOffset")

@@ -18,6 +18,7 @@ var GlobalCarry: int = 0
 var GlobalWork: int = 0
 var SyncAccum: float = 0.0
 var WatchChops: bool = false
+var LoadingChops: bool = false
 var KnownHarvest: set<Choppable>
 var KnownMines: set<Choppable>
 var PendingChops: array<Choppable>
@@ -38,8 +39,7 @@ var NextToolSearch: float = 0.0
 var FarmYieldApplied: float = 1.0
 var KnownLadders: set<Ladder>
 var KnownStairs: set<Stairs>
-var BuildingsChanged: bool = false
-var LastCampCount: int = 0
+var KnownFillCells: set<TerraformCell>
 var RockAccum: float = 0.0
 
 var Sys: ArcoSystems
@@ -87,8 +87,6 @@ on ReceiveBeginPlay {
     InitDefaultSettings()
     let api = ModAPI.GetModAPI()
     api.onLoadingFinished.bind(OnLoadingFinished)
-    api.onBuildingSpawned.bind(OnBuildingSpawned)
-    api.onConstructionSpawned.bind(OnConstructionSpawned)
     api.onDayStart.bind(OnDayStart)
     api.LogMessage("[WhiskerAllInOne] BP_MapLoad bound.", true)
 }
@@ -145,7 +143,9 @@ private fn OnLoadingFinished() {
     FarmYieldApplied = Settings["cropYield"]
     YieldAPI = ModAPI.GetModAPI()
     LoadYieldRecords()
+    LoadingChops = true
     ApplyAllSettings()
+    LoadingChops = false
     ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
     MountUI()
     IsReady = true
@@ -265,7 +265,7 @@ private fn OnCategoryReset(category: string) {
         ResetKey("educationSpeed", 1.0)
         ResetKey("transportSpeed", 1.0)
         ResetKey("toolWear", 1.0)
-        ApplyIndustryAndResearch()
+        ApplyIndustryAndResearch(true)
         ApplyEducation()
         ApplyTransport()
         ApplyChoppables()
@@ -387,7 +387,7 @@ private fn ApplyAllSettings() {
     ApplyCropsAndSoil()
     ApplyChoppables()
     ApplyEarthworks()
-    ApplyIndustryAndResearch()
+    ApplyIndustryAndResearch(true)
     ApplyEducation()
     ApplyTransport()
 }
@@ -405,10 +405,12 @@ private fn ApplyCategory(key: string) {
         if key == "toolWear" {
             ApplyIndustryComponents()
         }
-    } else if key == "earthworksSpeed" || key == "earthworksStorage" {
+    } else if key == "earthworksSpeed" {
         ApplyEarthworks()
+    } else if key == "earthworksStorage" {
+        ApplyStoneStorage()
     } else if key == "industrySpeed" || key == "researchSpeed" {
-        ApplyIndustryAndResearch()
+        ApplyIndustryAndResearch(key == "researchSpeed")
     } else if key == "educationSpeed" {
         ApplyEducation()
     } else if key == "transportSpeed" {
@@ -860,11 +862,35 @@ private fn CollectYieldPreview(now: float) {
     }
 }
 
+// The game prefers a resource-specific duration, including for plain stone.
+private fn ChopDuration(c: Choppable) -> float {
+    if c.oreChopTimes.Contains(c.ResourceType) {
+        return float(c.oreChopTimes[c.ResourceType])
+    }
+    return float(c.baseChopTime)
+}
+
+private fn RescaleChopTimer(c: Choppable, previous: float) {
+    let duration = ChopDuration(c)
+    let remaining = float(c.currentChopTimeRemaining)
+    // Zero and negative values belong to a completed cycle awaiting extraction.
+    if remaining <= 0.0 || previous <= 0.0 || duration == previous {
+        return
+    }
+    // The save persists the countdown but rebuilds the duration from defaults.
+    // Preserve a valid saved timer. Older versions left full first cycles.
+    if LoadingChops && remaining <= duration {
+        return
+    }
+    c.currentChopTimeRemaining = duration * KismetMathLibrary.FMin(1.0, remaining / previous)
+}
+
 private fn ApplyOneChoppable(c: Choppable) {
     if !KismetSystemLibrary.IsValid(c) {
         return
     }
     CaptureChoppable(c)
+    let previous = ChopDuration(c)
     let treeMult = Settings["treeChopSpeed"]
     let stoneMult = Settings["stoneMineSpeed"]
     let oreMult = Settings["oreMineSpeed"]
@@ -875,7 +901,7 @@ private fn ApplyOneChoppable(c: Choppable) {
     let wearMult = Settings["toolWear"]
 
     let baseT = OrigChopTime[c]
-    let speedMult = treeMult
+    let speedMult = if c.ResourceType == "wood" { treeMult } else { 1.0 }
     if c.bMineable {
         if c.ResourceType == "stone" {
             speedMult = stoneMult
@@ -891,10 +917,12 @@ private fn ApplyOneChoppable(c: Choppable) {
         for oreName, oreTime in c.oreChopTimes {
             let ok = cName + "|" + string(oreName)
             let origOT = if OrigOreChopTimes.Contains(ok) { OrigOreChopTimes[ok] } else { float(oreTime) }
-            scaledOres.Add(oreName, KismetMathLibrary.FMax(0.1, origOT / oreMult))
+            let mult = if oreName == "stone" { stoneMult } else { oreMult }
+            scaledOres.Add(oreName, KismetMathLibrary.FMax(0.1, origOT / mult))
         }
         c.oreChopTimes = scaledOres
     }
+    RescaleChopTimer(c, previous)
     c.nReturnedOnChop = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(OrigChopYield[c]) * yieldMult))
     if yieldMult != 1.0 {
         let owner = cast(c.GetOwner(), GridActor)
@@ -962,18 +990,52 @@ private fn ApplyPendingChops() {
     }
 }
 
+private fn ApplyFillCell(tc: TerraformCell, mult: float) {
+    if !KismetSystemLibrary.IsValid(tc) || tc.workTimePerCycle <= 0.0 {
+        return
+    }
+    if !OrigTerraformWorkTime.Contains(tc) {
+        let original = float(tc.workTimePerCycle)
+        // New toppers inherit the parent's current (possibly scaled) time.
+        if tc.m_isTopperCell && KismetSystemLibrary.IsValid(tc.m_ownerOrChildGridActor) {
+            let parent = cast(tc.m_ownerOrChildGridActor.GetComponentByClass(TerraformCell), TerraformCell)
+            if KismetSystemLibrary.IsValid(parent) && OrigTerraformWorkTime.Contains(parent) {
+                original = OrigTerraformWorkTime[parent]
+            }
+        }
+        OrigTerraformWorkTime.Add(tc, original)
+    }
+    tc.workTimePerCycle = KismetMathLibrary.FMax(0.05, OrigTerraformWorkTime[tc] / mult)
+}
+
 private fn ApplyEarthworks() {
     if !KismetSystemLibrary.IsValid(Sys) {
         return
     }
     ApplyStoneStorage()
     let fillMult = Settings["earthworksSpeed"]
-    for tc in Sys.m_worldMeta.m_terraformCells {
-        if KismetSystemLibrary.IsValid(tc) && tc.workTimePerCycle > 0.0 {
-            if !OrigTerraformWorkTime.Contains(tc) {
-                OrigTerraformWorkTime.Add(tc, float(tc.workTimePerCycle))
-            }
-            tc.workTimePerCycle = KismetMathLibrary.FMax(0.05, OrigTerraformWorkTime[tc] / fillMult)
+    if fillMult == 1.0 && OrigTerraformWorkTime.Length() == 0 {
+        return
+    }
+    KnownFillCells = Sys.m_worldMeta.m_terraformCells
+    for tc in KnownFillCells {
+        ApplyFillCell(tc, fillMult)
+    }
+    if fillMult == 1.0 {
+        KnownFillCells.Clear()
+        OrigTerraformWorkTime.Clear()
+    }
+}
+
+private fn RefreshFillCells() {
+    let mult = Settings["earthworksSpeed"]
+    if mult != 1.0 {
+        let added = Sys.m_worldMeta.m_terraformCells.Difference(KnownFillCells).Result
+        if added.Length() > 0 || KnownFillCells.Length() != Sys.m_worldMeta.m_terraformCells.Length() {
+            KnownFillCells = Sys.m_worldMeta.m_terraformCells
+        }
+        for tc in added {
+            ApplyFillCell(tc, mult)
         }
     }
 }
@@ -1050,29 +1112,53 @@ private fn ApplyIndustryComponents() {
     }
 }
 
-private fn ApplyIndustryAndResearch() {
+// The game stores the selected tech's difficulty-adjusted target in hundredths.
+// Updating the data table alone only changes future selections.
+private fn RefreshResearchTarget(row: name, adjustedCost: int) {
+    if row == Sys.m_researchState.activeResearch && adjustedCost > 0 && Sys.m_researchState.activeResearchRequiredProgress > 0 {
+        Sys.m_researchState.activeResearchRequiredProgress = adjustedCost * 100
+    }
+}
+
+private fn ScienceCost(original: int) -> int {
+    if original <= 0 {
+        return original
+    }
+    return KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(original) / Settings["researchSpeed"]))
+}
+
+private fn ApplyIndustryAndResearch(updateCosts: bool) {
     let api = ModAPI.GetModAPI()
     ApplyIndustryComponents()
-    let resMult = Settings["researchSpeed"]
 
     for row, origT in OrigRecipeTimes {
         let nextT = RecipeTime(row, origT)
         api.WriteDataTableValue("IndustryRecipes", row, "recipeTime", string(nextT))
     }
 
+    if !updateCosts {
+        return
+    }
+    let active = Sys.m_researchState.activeResearch
     for row, origCost in OrigUnlockCosts {
         if origCost > 0 {
-            let nextCost = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(origCost) / resMult))
+            let nextCost = ScienceCost(origCost)
             api.WriteDataTableValue("unlocks", row, "scienceCost", string(nextCost))
+            if row == active {
+                RefreshResearchTarget(row, Sys.ModifyUnlockCostByDifficulty(nextCost))
+            }
         }
     }
 }
 
+private fn EducationDuration(original: float) -> float {
+    return KismetMathLibrary.FMax(1.0, original / Settings["educationSpeed"])
+}
+
 private fn ApplyEducation() {
     let api = ModAPI.GetModAPI()
-    let eduMult = Settings["educationSpeed"]
     for row, origD in OrigEduDurations {
-        let nextD = KismetMathLibrary.FMax(1.0, origD / eduMult)
+        let nextD = EducationDuration(origD)
         api.WriteDataTableValue("SystemTunes", row, "FloatValue", string(nextD))
     }
 }
@@ -1217,24 +1303,12 @@ private fn RefreshTransport(onlyNew: bool) {
     }
 }
 
-// Placement events often arrive in batches. The next sync will see the
-// registered components. Recipe and research tables do not depend on spawns.
-private fn OnBuildingSpawned(building: Actor) {
-    BuildingsChanged = true
-}
-
-private fn OnConstructionSpawned(actor: Actor) {
-    BuildingsChanged = true
-}
-
 private fn OnDayStart(day: int) {
     if !IsReady {
         return
     }
-    // Table overrides live for the map. Only the terrain and live buildings
-    // need a refresh at the day boundary.
+    // Table overrides live for the map. Refresh terrain at the day boundary.
     ApplyFarmTerrain()
-    BuildingsChanged = true
 }
 
 on ReceiveTick(dt: float) {
@@ -1276,14 +1350,8 @@ on ReceiveTick(dt: float) {
         if Settings["transportSpeed"] != 1.0 {
             RefreshTransport(true)
         }
-        let campTotal = Sys.m_worldMeta.m_terraformCells.Length()
-        if BuildingsChanged || campTotal != LastCampCount {
-            BuildingsChanged = false
-            LastCampCount = campTotal
-            ApplyEarthworks()
-        } else {
-            ApplyStoneStorage()
-        }
+        RefreshFillCells()
+        ApplyStoneStorage()
         if Settings["toolWear"] != 1.0 || Settings["industrySpeed"] != 1.0 || Settings["researchSpeed"] != 1.0 {
             ApplyIndustryComponents()
         }
@@ -1373,6 +1441,9 @@ private fn RestoreAll() {
     }
     for row, origCost in OrigUnlockCosts {
         api.WriteDataTableValue("unlocks", row, "scienceCost", string(origCost))
+        if KismetSystemLibrary.IsValid(Sys) && row == Sys.m_researchState.activeResearch {
+            RefreshResearchTarget(row, Sys.ModifyUnlockCostByDifficulty(origCost))
+        }
     }
     if KismetSystemLibrary.IsValid(Sys) {
         Sys.m_terrain.GlobalCropYieldFactor = OrigTerrainCropYield
@@ -1381,6 +1452,7 @@ private fn RestoreAll() {
     }
     for c, origT in OrigChopTime {
         if KismetSystemLibrary.IsValid(c) {
+            let previous = ChopDuration(c)
             c.baseChopTime = origT
             let cName = KismetSystemLibrary.GetPathName(c)
             let restoredOres: map<name, float32> = {}
@@ -1390,6 +1462,7 @@ private fn RestoreAll() {
                 restoredOres.Add(oreName, origOT)
             }
             c.oreChopTimes = restoredOres
+            RescaleChopTimer(c, previous)
             c.nReturnedOnChop = OrigChopYield[c]
             c.baseToolWear = OrigChopWear[c]
         }
