@@ -13,9 +13,13 @@ var WorkApplied: bool = false
 var StatsAccum: float = 0.0
 var StatAgents: array<Prototype_Agent>
 var StatIndex: int = 0
+var GlobalSpeed: int = 0
+var GlobalCarry: int = 0
+var GlobalWork: int = 0
 var SyncAccum: float = 0.0
-var KnownChops: set<Choppable>
-var LastChopCount: int = 0
+var WatchChops: bool = false
+var KnownHarvest: set<Choppable>
+var KnownMines: set<Choppable>
 var PendingChops: array<Choppable>
 var KnownLadders: set<Ladder>
 var KnownStairs: set<Stairs>
@@ -203,6 +207,9 @@ private fn SaveSetting(key: string, val: float) {
 }
 
 private fn OnSettingChanged(key: string, val: float) {
+    if Settings[key] == val {
+        return
+    }
     Settings.Add(key, val)
     SaveSetting(key, val)
     ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Setting changed: " + key + " = " + string(val), true)
@@ -439,6 +446,18 @@ private fn BeginStatPass() {
     StatAgents = Sys.m_worldMeta.Population.agents.Values().Values
     StatIndex = 0
     StatsAccum = 0.0
+    // One global modifier snapshot for this population pass.
+    GlobalSpeed = 0
+    GlobalCarry = 0
+    GlobalWork = 0
+    let penalty = Settings["debuffScale"]
+    for key, bonus in Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all {
+        if key != "mod.whiskerallinone.global" {
+            GlobalSpeed += ScaledBonus(bonus.speedMod, penalty)
+            GlobalCarry += ScaledBonus(bonus.carryMod, penalty)
+            GlobalWork += ScaledBonus(bonus.productivityMod, penalty)
+        }
+    }
 }
 
 private fn RefreshAgentStats(dt: float) {
@@ -465,27 +484,24 @@ private fn ApplyAgentRange(stop: int) {
         return
     }
 
-    let globalSpeed = 0
-    let globalCarry = 0
-    let globalWork = 0
-    for key, bonus in Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all {
-        if key != "mod.whiskerallinone.global" {
-            globalSpeed += ScaledBonus(bonus.speedMod, penalty)
-            globalCarry += ScaledBonus(bonus.carryMod, penalty)
-            globalWork += ScaledBonus(bonus.productivityMod, penalty)
-        }
-    }
     for i in StatIndex..stop - 1 {
         let ag = StatAgents[i]
         if KismetSystemLibrary.IsValid(ag) {
-            let speedBonus = globalSpeed
-            let carryBonus = globalCarry
-            let workBonus = globalWork
+            let speedBonus = GlobalSpeed
+            let carryBonus = GlobalCarry
+            let workBonus = GlobalWork
             for key, bonus in ag.m_state.modifierState.activeModifiers_all {
                 if key != "mod.whiskerallinone.global" {
-                    speedBonus += ScaledBonus(bonus.speedMod, penalty)
-                    carryBonus += ScaledBonus(bonus.carryMod, penalty)
-                    workBonus += ScaledBonus(bonus.productivityMod, penalty)
+                    // The default scale needs no per-stat Blueprint calls.
+                    if penalty == 1.0 {
+                        speedBonus += bonus.speedMod
+                        carryBonus += bonus.carryMod
+                        workBonus += bonus.productivityMod
+                    } else {
+                        speedBonus += ScaledBonus(bonus.speedMod, penalty)
+                        carryBonus += ScaledBonus(bonus.carryMod, penalty)
+                        workBonus += ScaledBonus(bonus.productivityMod, penalty)
+                    }
                 }
             }
             let speed = KismetMathLibrary.FMax(10.0, (ag.m_characteristics.base_speed + float(speedBonus)) * move)
@@ -581,26 +597,39 @@ private fn ApplyChoppables() {
         return
     }
     PendingChops.Clear()
-    KnownChops = Sys.m_worldMeta.harvestableComponents.Union(Sys.m_worldMeta.mineHarvestables).Result
-    LastChopCount = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
-    for c in KnownChops {
+    let active = Settings["treeChopSpeed"] != 1.0 || Settings["stoneMineSpeed"] != 1.0 || Settings["oreMineSpeed"] != 1.0 || Settings["woodYield"] != 1.0 || Settings["oreYield"] != 1.0 || Settings["toolWear"] != 1.0
+    if !active && !WatchChops {
+        return
+    }
+    // Reset existing targets once when the last harvesting tweak is disabled.
+    WatchChops = active
+    KnownHarvest = Sys.m_worldMeta.harvestableComponents
+    KnownMines = Sys.m_worldMeta.mineHarvestables
+    let all = KnownHarvest.Union(KnownMines).Result
+    for c in all {
         ApplyOneChoppable(c)
+    }
+    if !WatchChops {
+        KnownHarvest.Clear()
+        KnownMines.Clear()
     }
 }
 
 private fn QueueNewChoppables() {
-    // Compare the two live sets directly. Idle checks need no merged copy.
-    let harvest = Sys.m_worldMeta.harvestableComponents.Difference(KnownChops).Result
-    let mines = Sys.m_worldMeta.mineHarvestables.Difference(KnownChops).Result
-    let total = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
+    // Keep the two snapshots separate. Finishing a single block no longer
+    // rebuilds a merged set of every tree and mining designation in the world.
+    let harvest = Sys.m_worldMeta.harvestableComponents.Difference(KnownHarvest).Result
+    let mines = Sys.m_worldMeta.mineHarvestables.Difference(KnownMines).Result
+    if harvest.Length() > 0 || KnownHarvest.Length() != Sys.m_worldMeta.harvestableComponents.Length() {
+        KnownHarvest = Sys.m_worldMeta.harvestableComponents
+    }
+    if mines.Length() > 0 || KnownMines.Length() != Sys.m_worldMeta.mineHarvestables.Length() {
+        KnownMines = Sys.m_worldMeta.mineHarvestables
+    }
     if harvest.Length() > 0 || mines.Length() > 0 {
         let added = harvest.Union(mines).Result
         PendingChops.Append(added.ToArray().Result)
-    } else if total == LastChopCount {
-        return
     }
-    LastChopCount = total
-    KnownChops = Sys.m_worldMeta.harvestableComponents.Union(Sys.m_worldMeta.mineHarvestables).Result
 }
 
 // A large mining designation can create thousands of targets in one frame.
@@ -819,7 +848,7 @@ private fn RefreshTransport(onlyNew: bool) {
         return
     }
     for s in Sys.m_worldMeta.slides_components {
-        if KismetSystemLibrary.IsValid(s) {
+        if KismetSystemLibrary.IsValid(s) && (!onlyNew || !OrigSlideSpeed.Contains(s)) {
             if !OrigSlideSpeed.Contains(s) {
                 OrigSlideSpeed.Add(s, float(s.m_maxSpeed))
                 OrigSlideAccel.Add(s, float(s.m_accel))
@@ -830,7 +859,7 @@ private fn RefreshTransport(onlyNew: bool) {
     }
     if KismetSystemLibrary.IsValid(Sys.m_elevatorSystem) {
         for elev in Sys.m_elevatorSystem.m_elevatorShafts {
-            if KismetSystemLibrary.IsValid(elev) {
+            if KismetSystemLibrary.IsValid(elev) && (!onlyNew || !OrigElevSpeed.Contains(elev)) {
                 if !OrigElevSpeed.Contains(elev) {
                     OrigElevSpeed.Add(elev, float(elev.m_platformMaxSpeed))
                     OrigElevAccel.Add(elev, float(elev.m_platformAccel))
@@ -885,9 +914,9 @@ private fn OnDayStart(day: int) {
     if !IsReady {
         return
     }
-    ApplyCropsAndSoil()
-    ApplyIndustryAndResearch()
-    ApplyEducation()
+    // Table overrides live for the map. Only the terrain and live buildings
+    // need a refresh at the day boundary.
+    ApplyFarmTerrain()
     BuildingsChanged = true
 }
 
@@ -911,7 +940,9 @@ on ReceiveTick(dt: float) {
         if Settings["cropGrowth"] != 1.0 {
             ApplyFarmTerrain()
         }
-        QueueNewChoppables()
+        if WatchChops {
+            QueueNewChoppables()
+        }
         if Settings["transportSpeed"] != 1.0 {
             RefreshTransport(true)
         }

@@ -136,3 +136,11 @@ run("ApplyTransport")
 bench("one climber 21x", lambda: run("UpdateLadderClimbs"), repeat=25)
 assert len(get(mod, "ClimbOffsets")) == 1
 bench("ladder traffic sync 21x", frame, prepare=traffic)
+
+# Isolate the opt-out cost with all the other colony tweaks still running.
+settings["transportSpeed"] = 1.0
+run("ApplyTransport")
+for key in ("treeChopSpeed", "stoneMineSpeed", "oreMineSpeed", "woodYield", "oreYield", "toolWear"):
+    settings[key] = 1.0
+run("ApplyChoppables")
+bench("harvesting disabled sync 1x", frame, prepare=sync)

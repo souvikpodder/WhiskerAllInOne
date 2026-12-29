@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.4
+Whisker All-In-One Tweaks v1.1.5
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -7,6 +7,7 @@ Features:
 - Draggable floating configuration menu styled to match Whiskerwood
 - Direct whisker stat changes without the repeated world-effect notification
 - Live multipliers saved per colony (ModAPI WriteModSaveData) and cleanly restored on map exit
+- Harvest speeds, yields, tool wear, industry and research preview while dragging and apply on release.
 
 Sliders:
 [WHISKERS]

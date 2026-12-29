@@ -10,6 +10,8 @@ var DefaultVal: float = 1.0
 var IsInteger: bool = false
 var Suffix: string = "x"
 var SuppressEvent: bool = false
+var DeferChange: bool = false
+var PendingValue: float = -1.0
 
 dispatcher Changed(key: string, value: float)
 
@@ -27,6 +29,8 @@ widget RowBox: HorizontalBox {
 }
 
 on Construct {
+    ValueSlider.OnMouseCaptureBegin.bind(BeginSliderDrag)
+    ValueSlider.OnMouseCaptureEnd.bind(EndSliderDrag)
     ValueSlider.OnValueChanged.bind(HandleSliderChanged)
     RowResetBtn.OnClicked.bind(HandleResetClicked)
 }
@@ -47,6 +51,7 @@ fn Setup(key: string, label: string, minVal: float, maxVal: float, stepVal: floa
 }
 
 fn SetDisplayValue(val: float) {
+    PendingValue = -1.0
     let clamped = KismetMathLibrary.FClamp(val, MinVal, MaxVal)
     SuppressEvent = true
     ValueSlider.SetValue(clamped)
@@ -67,6 +72,22 @@ private fn UpdateLabel(val: float) {
     }
 }
 
+// These controls rewrite whole sets of objects or data tables. Preview each
+// step, but only commit the last one when Slate releases the pointer.
+private fn BeginSliderDrag() {
+    DeferChange = Key == "treeChopSpeed" || Key == "stoneMineSpeed" || Key == "oreMineSpeed" || Key == "woodYield" || Key == "oreYield" || Key == "toolWear" || Key == "industrySpeed" || Key == "researchSpeed"
+    PendingValue = -1.0
+}
+
+private fn EndSliderDrag() {
+    DeferChange = false
+    if PendingValue >= 0.0 {
+        let value = PendingValue
+        PendingValue = -1.0
+        Changed.broadcast(Key, value)
+    }
+}
+
 private fn HandleSliderChanged(val: float) {
     if SuppressEvent {
         return
@@ -77,6 +98,10 @@ private fn HandleSliderChanged(val: float) {
     }
     snapped = KismetMathLibrary.FClamp(snapped, MinVal, MaxVal)
     UpdateLabel(snapped)
+    if DeferChange {
+        PendingValue = snapped
+        return
+    }
     Changed.broadcast(Key, snapped)
 }
 

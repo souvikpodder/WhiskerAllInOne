@@ -34,7 +34,9 @@ Patch 35 advances climbers at a fixed rate. The mod measures each active whisker
 
 ## Performance
 
-The mod checks for new harvesting and transport components once a second. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets are processed up to 32 per frame. Changing a harvesting slider still updates all targets immediately.
+The mod checks for new harvesting and transport components once a second while their respective tweaks are active. Resetting harvesting speeds, yields and tool wear stops the harvesting scan. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets are processed up to 32 per frame.
+
+Harvesting speeds, yields, tool wear, industry and research preview while dragging and apply on release. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain and buildings without rewriting static tables.
 
 ## Build and test
 
