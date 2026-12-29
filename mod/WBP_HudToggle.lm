@@ -1,0 +1,28 @@
+blueprint WBP_HudToggle : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_HudToggle
+
+setting bCanCallInitializedWithoutPlayerContext = true
+
+var InkColor: LinearColor = "#f0e2c6"
+var GoldColor: LinearColor = "#dfc07d"
+
+dispatcher Toggled()
+
+widget ToggleButton: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#261d15e8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#b59150ff"), Width: 1.5)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#3d2f21f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.5)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#1b140ef5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.5)))) at 18 16 size 150 34 {
+    widget ButtonLabel: TextBlock(Text: "Tweaks [F8]", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 14.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6"), Justification: ETextJustify.Center) slot(HorizontalAlignment: EHorizontalAlignment.HAlign_Center, VerticalAlignment: EVerticalAlignment.VAlign_Center, Padding: Margin(Left: 8, Top: 4, Right: 8, Bottom: 4))
+}
+
+on Construct {
+    ToggleButton.OnClicked.bind(HandleClicked)
+}
+
+fn SetActiveState(isOpen: bool) {
+    if isOpen {
+        ButtonLabel.SetColorAndOpacity(SlateColor(SpecifiedColor: GoldColor))
+    } else {
+        ButtonLabel.SetColorAndOpacity(SlateColor(SpecifiedColor: InkColor))
+    }
+}
+
+private fn HandleClicked() {
+    Toggled.broadcast()
+}

@@ -1,0 +1,60 @@
+blueprint BP_Startup : Actor at /Game/Mods/WhiskerAllInOne/BP_Startup
+
+on ReceiveBeginPlay {
+    let api = ModAPI.GetModAPI()
+
+    let strs: map<name, string> = {
+        "mod.whiskerallinone.title": "Whisker All-In-One",
+        "mod.whiskerallinone.desc": "Active global whisker multipliers from Whisker All-In-One.",
+        "worldeffect.whiskerallinone.desc": "Global whisker speed, carry capacity, and work productivity multipliers.",
+        "policy.whiskerallinone.title": "Whisker All-In-One",
+        "policy.whiskerallinone.desc": "Global whisker multipliers from Whisker All-In-One."
+    }
+    api.AddNewStrings("en", strs)
+
+    let okAddMod = api.AddDataTableRow("AgentModifiers", "mod.whiskerallinone.global")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "DisplayName", "mod.whiskerallinone.title")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "Description", "mod.whiskerallinone.desc")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "Category", "None")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "expires", "False")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "canStack", "False")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "hiddenMod", "False")
+    let okModSpd = api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "speedMod", "0")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "carryMod", "0")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "productivityMod", "0")
+
+    let okAddWe = api.AddDataTableRow("WorldEffects", "worldeffect.whiskerallinone")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "Name", "mod.whiskerallinone.title")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "Description", "worldeffect.whiskerallinone.desc")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "nDays", "9999")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "EffectType", "Standard")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "associatedModifier", "mod.whiskerallinone.global")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "informExpired", "False")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "negative", "False")
+
+    let gi = cast(GameplayStatics.GetGameInstance(), ArcoGameInstance)
+    let okAddPol = false
+    if KismetSystemLibrary.IsValid(gi) && KismetSystemLibrary.IsValid(gi.m_policyDefs) {
+        api.AddDataTable("Policies", gi.m_policyDefs)
+        okAddPol = api.AddDataTableRow("Policies", "policy.whiskerallinone")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "nameKey", "policy.whiskerallinone.title")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "descKey", "policy.whiskerallinone.desc")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "baseCost", "0")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "popCostMultiplier", "0")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "RequiredUnlock", "None")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "policyGroup", "policygroup_whiskers")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "costUnit", "")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "unlockCost", "0")
+    }
+
+    let okAddPolWe = api.AddDataTableRow("WorldEffects", "policy.whiskerallinone")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "Name", "policy.whiskerallinone.title")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "Description", "worldeffect.whiskerallinone.desc")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "nDays", "0")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "EffectType", "Policy")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "associatedModifier", "mod.whiskerallinone.global")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "informExpired", "False")
+    api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "negative", "False")
+
+    api.LogMessage("[WhiskerAllInOne] Startup okAddMod=" + string(okAddMod) + " okModSpd=" + string(okModSpd) + " okAddWe=" + string(okAddWe) + " okAddPol=" + string(okAddPol) + " okAddPolWe=" + string(okAddPolWe), true)
+}

@@ -1,0 +1,203 @@
+blueprint WBP_ConfigPanel : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_ConfigPanel
+
+setting bCanCallInitializedWithoutPlayerContext = true
+
+var IsDragging: bool = false
+var DragOffset: Vector2D
+var RowsByKey: map<string, WBP_MultiplierRow>
+
+dispatcher SettingChanged(key: string, value: float)
+dispatcher CategoryResetRequested(category: string)
+dispatcher ResetAllRequested()
+dispatcher CloseRequested()
+
+widget Frame: Border(Background: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#1d1610f2"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 6, Y: 6, Z: 6, W: 6), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#9c7b45ff"), Width: 2.0)), Padding: Margin(Left: 14, Top: 12, Right: 14, Bottom: 12)) at 120 84 size 730 760 {
+    widget RootBox: VerticalBox {
+        widget TitleBar: Border(Background: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#2d2218fa"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#6e5638cc"), Width: 1.0)), Padding: Margin(Left: 12, Top: 8, Right: 10, Bottom: 8)) slot(Padding: Margin(Bottom: 8)) bind(OnMouseButtonDownEvent: OnTitleMouseDown, OnMouseButtonUpEvent: OnTitleMouseUp) {
+            widget HeaderRow: HorizontalBox {
+                widget TitleText: TextBlock(Text: "Whisker & Colony Tweaks", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 20.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f3e5c7")) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center)
+                widget ResetButton: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#3a2c1ff0"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#a8874fff"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#523e2bf8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#241b13f8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(Padding: Margin(Right: 8), VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                    widget ResetLabel: TextBlock(Text: "Reset All", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 11.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 10, Top: 4, Right: 10, Bottom: 4))
+                }
+                widget CloseButton: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#3a2c1ff0"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#a8874fff"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#523e2bf8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#241b13f8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                    widget CloseLabel: TextBlock(Text: "Close [F8]", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 11.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 10, Top: 4, Right: 10, Bottom: 4))
+                }
+            }
+        }
+        widget TopDivSize: SizeBox(bOverride_HeightOverride: true, HeightOverride: 2.0) slot(Padding: Margin(Bottom: 8)) {
+            widget TopDivider: Border(BrushColor: "#7a603db8")
+        }
+        widget RowsScroll: ScrollBox(AlwaysShowScrollbar: true) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0)) {
+            widget RowsList: VerticalBox {
+                widget HeaderWhiskers: HorizontalBox slot(Padding: Margin(Top: 2, Bottom: 6, Right: 8)) {
+                    widget SecWhiskers: TextBlock(Text: "WHISKERS", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 15.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#dfc07d")) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center)
+                    widget ResetWhiskersBtn: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#33261be6"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#9c7b45cc"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#4d3a2af5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#211811f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                        widget ResetWhiskersLbl: TextBlock(Text: "Reset", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 10.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 8, Top: 2, Right: 8, Bottom: 2))
+                    }
+                }
+                widget RowMoveSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowCarryCap: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowWorkSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowDebuffScale: WBP_MultiplierRow slot(Padding: Margin(Bottom: 10, Right: 8))
+
+                widget DivCropsSize: SizeBox(bOverride_HeightOverride: true, HeightOverride: 2.0) slot(Padding: Margin(Bottom: 8)) {
+                    widget DivCrops: Border(BrushColor: "#6e563899")
+                }
+                widget HeaderCrops: HorizontalBox slot(Padding: Margin(Bottom: 6, Right: 8)) {
+                    widget SecCrops: TextBlock(Text: "CROPS & FARMING", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 15.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#dfc07d")) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center)
+                    widget ResetCropsBtn: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#33261be6"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#9c7b45cc"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#4d3a2af5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#211811f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                        widget ResetCropsLbl: TextBlock(Text: "Reset", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 10.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 8, Top: 2, Right: 8, Bottom: 2))
+                    }
+                }
+                widget RowCropYield: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowCropGrowth: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowSoilRecovery: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowRockClear: WBP_MultiplierRow slot(Padding: Margin(Bottom: 10, Right: 8))
+
+                widget DivMiningSize: SizeBox(bOverride_HeightOverride: true, HeightOverride: 2.0) slot(Padding: Margin(Bottom: 8)) {
+                    widget DivMining: Border(BrushColor: "#6e563899")
+                }
+                widget HeaderMining: HorizontalBox slot(Padding: Margin(Bottom: 6, Right: 8)) {
+                    widget SecMining: TextBlock(Text: "FORESTRY, MINING & EARTHWORKS", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 15.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#dfc07d")) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center)
+                    widget ResetMiningBtn: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#33261be6"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#9c7b45cc"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#4d3a2af5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#211811f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                        widget ResetMiningLbl: TextBlock(Text: "Reset", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 10.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 8, Top: 2, Right: 8, Bottom: 2))
+                    }
+                }
+                widget RowTreeChop: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowStoneMine: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowOreMine: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowWoodYield: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowOreYield: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowEarthSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 10, Right: 8))
+
+                widget DivIndSize: SizeBox(bOverride_HeightOverride: true, HeightOverride: 2.0) slot(Padding: Margin(Bottom: 8)) {
+                    widget DivInd: Border(BrushColor: "#6e563899")
+                }
+                widget HeaderInd: HorizontalBox slot(Padding: Margin(Bottom: 6, Right: 8)) {
+                    widget SecInd: TextBlock(Text: "INDUSTRY, RESEARCH & TRANSPORT", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 15.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#dfc07d")) slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center)
+                    widget ResetIndBtn: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#33261be6"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#9c7b45cc"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#4d3a2af5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#211811f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+                        widget ResetIndLbl: TextBlock(Text: "Reset", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 10.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6")) slot(Padding: Margin(Left: 8, Top: 2, Right: 8, Bottom: 2))
+                    }
+                }
+                widget RowIndustrySpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowResearchSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowEducationSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowTransportSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowToolWear: WBP_MultiplierRow slot(Padding: Margin(Bottom: 4, Right: 8))
+            }
+        }
+    }
+}
+
+on Construct {
+    ResetButton.OnClicked.bind(HandleResetClicked)
+    CloseButton.OnClicked.bind(HandleCloseClicked)
+    ResetWhiskersBtn.OnClicked.bind(HandleResetWhiskers)
+    ResetCropsBtn.OnClicked.bind(HandleResetCrops)
+    ResetMiningBtn.OnClicked.bind(HandleResetMining)
+    ResetIndBtn.OnClicked.bind(HandleResetInd)
+
+    RegisterRow("moveSpeed", RowMoveSpeed, "Movement Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("carryCap", RowCarryCap, "Carry Bonus Multiplier", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("workSpeed", RowWorkSpeed, "Work Productivity", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("debuffScale", RowDebuffScale, "Debuff Penalty Scale", 0.0, 2.0, 0.1, 1.0, 1.0, false, "x")
+
+    RegisterRow("cropYield", RowCropYield, "Crop Harvest Yield", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("cropGrowth", RowCropGrowth, "Crop Growth Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("soilRecovery", RowSoilRecovery, "Soil Fertility Recovery", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("rockClearSpeed", RowRockClear, "Farm Rock Clearing Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+
+    RegisterRow("treeChopSpeed", RowTreeChop, "Tree Cutting Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("stoneMineSpeed", RowStoneMine, "Stone Mining Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("oreMineSpeed", RowOreMine, "Ore Mining Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("woodYield", RowWoodYield, "Wood Drop Yield", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("oreYield", RowOreYield, "Ore & Stone Drop Yield", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("earthworksSpeed", RowEarthSpeed, "Earthworks Fill Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+
+    RegisterRow("industrySpeed", RowIndustrySpeed, "Industry / Crafting Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("researchSpeed", RowResearchSpeed, "Research Speed / Cost", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("educationSpeed", RowEducationSpeed, "Education / Guild Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("transportSpeed", RowTransportSpeed, "Ladder, Stair & Transport", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("toolWear", RowToolWear, "Tool Wear Rate", 0.0, 2.0, 0.1, 1.0, 1.0, false, "x")
+}
+
+private fn RegisterRow(key: string, row: WBP_MultiplierRow, label: string, minV: float, maxV: float, stepV: float, initV: float, defV: float, isInt: bool, suffix: string) {
+    row.Setup(key, label, minV, maxV, stepV, initV, defV, isInt, suffix)
+    row.Changed.bind(HandleRowChanged)
+    RowsByKey.Add(key, row)
+}
+
+fn SyncValues(values: map<string, float>) {
+    for key, row in RowsByKey {
+        if values.Contains(key) {
+            row.SetDisplayValue(values[key])
+        }
+    }
+}
+
+on Tick(myGeometry: Geometry, dt: float) {
+    if !IsDragging {
+        return
+    }
+    let pc = GameplayStatics.GetPlayerController(0)
+    if !KismetSystemLibrary.IsValid(pc) {
+        IsDragging = false
+        return
+    }
+    if !pc.IsInputKeyDown("LeftMouseButton") {
+        IsDragging = false
+        return
+    }
+    let mouse = WidgetLayoutLibrary.GetMousePositionOnViewport()
+    let slot = WidgetLayoutLibrary.SlotAsCanvasSlot(Frame)
+    if KismetSystemLibrary.IsValid(slot) {
+        let nx = KismetMathLibrary.FClamp(mouse.X - DragOffset.X, 10.0, 1400.0)
+        let ny = KismetMathLibrary.FClamp(mouse.Y - DragOffset.Y, 10.0, 700.0)
+        slot.SetPosition(Vector2D(X: nx, Y: ny))
+    }
+}
+
+private fn OnTitleMouseDown(myGeometry: Geometry, mouseEvent: const ref PointerEvent) -> EventReply {
+    let slot = WidgetLayoutLibrary.SlotAsCanvasSlot(Frame)
+    if KismetSystemLibrary.IsValid(slot) {
+        let pos = slot.GetPosition()
+        let mouse = WidgetLayoutLibrary.GetMousePositionOnViewport()
+        DragOffset = Vector2D(X: mouse.X - pos.X, Y: mouse.Y - pos.Y)
+        IsDragging = true
+        return WidgetBlueprintLibrary.Handled()
+    }
+    return WidgetBlueprintLibrary.Unhandled()
+}
+
+private fn OnTitleMouseUp(myGeometry: Geometry, mouseEvent: const ref PointerEvent) -> EventReply {
+    IsDragging = false
+    return WidgetBlueprintLibrary.Handled()
+}
+
+private fn HandleRowChanged(key: string, val: float) {
+    SettingChanged.broadcast(key, val)
+}
+
+private fn HandleResetWhiskers() {
+    CategoryResetRequested.broadcast("whiskers")
+}
+
+private fn HandleResetCrops() {
+    CategoryResetRequested.broadcast("crops")
+}
+
+private fn HandleResetMining() {
+    CategoryResetRequested.broadcast("mining")
+}
+
+private fn HandleResetInd() {
+    CategoryResetRequested.broadcast("industry")
+}
+
+private fn HandleResetClicked() {
+    ResetAllRequested.broadcast()
+}
+
+private fn HandleCloseClicked() {
+    CloseRequested.broadcast()
+}

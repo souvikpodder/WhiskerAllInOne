@@ -1,0 +1,12 @@
+# Generated Loom Blueprint binaries (keep PAL asset only)
+mod/*.uasset
+!mod/PAL_WhiskerAllInOne.uasset
+mod/*.uexp
+
+# Staged build & workshop output
+dist/
+*.pak
+*.log
+.vs/
+Intermediate/
+Saved/

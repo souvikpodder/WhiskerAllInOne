@@ -1,0 +1,974 @@
+blueprint BP_MapLoad : Actor at /Game/Mods/WhiskerAllInOne/BP_MapLoad
+
+use /Game/Mods/WhiskerAllInOne
+
+default PrimaryActorTick.bTickEvenWhenPaused = true
+
+var ModId: string = "WhiskerAllInOne"
+var IsReady: bool = false
+var IsPanelOpen: bool = false
+var GlobalEffectActive: bool = false
+var DirectModActive: bool = false
+var PolicySlotBoosted: bool = false
+var EffectDirty: bool = false
+var EffectDebounce: float = 0.0
+var SyncAccum: float = 0.0
+var WatchdogCooldown: float = 0.0
+var LastChopCount: int = 0
+var LastTransportCount: int = 0
+var LastCampCount: int = 0
+var RockAccum: float = 0.0
+
+var Sys: ArcoSystems
+var HudToggle: WBP_HudToggle
+var ConfigPanel: WBP_ConfigPanel
+
+// Current multiplier settings
+var Settings: map<string, float>
+
+// Captured vanilla baselines
+var OrigBaseWhiskerSpeed: float = 70.0
+var OrigGlobalCropYield: float = 1.0
+var OrigTerrainCropYield: float = 1.0
+var OrigExtCropGrowth: float = 0.0
+var OrigExtCropYield: float = 0.0
+var OrigNutrientRecoveryYears: float = 1.0
+var OrigEduDurations: map<name, float>
+var OrigCropGrowth: map<name, float>
+var OrigModSpeed: map<name, int>
+var OrigModCarry: map<name, int>
+var OrigModProd: map<name, int>
+var OrigRecipeTimes: map<name, int>
+var OrigUnlockCosts: map<name, int>
+
+// Per-object baselines
+var OrigChopTime: map<Choppable, float>
+var OrigOreChopTimes: map<string, float>
+var OrigChopYield: map<Choppable, int>
+var OrigChopWear: map<Choppable, float>
+var OrigSlideSpeed: map<Slide, float>
+var OrigSlideAccel: map<Slide, float>
+var OrigElevSpeed: map<Elevator, float>
+var OrigElevAccel: map<Elevator, float>
+var OrigLadderSpeed: map<Ladder, float>
+var OrigLadderCooldown: map<Ladder, float>
+var OrigStairSpeed: map<Stairs, float>
+var OrigStairCooldown: map<Stairs, float>
+var OrigTerraformWorkTime: map<TerraformCell, float>
+var PrevFarmRocks: map<int, int>
+
+on ReceiveBeginPlay {
+    InitDefaultSettings()
+    let api = ModAPI.GetModAPI()
+    api.onLoadingFinished.bind(OnLoadingFinished)
+    api.onWhiskerSpawned.bind(OnWhiskerSpawned)
+    api.onBuildingSpawned.bind(OnBuildingSpawned)
+    api.onConstructionSpawned.bind(OnConstructionSpawned)
+    api.onDayStart.bind(OnDayStart)
+    api.LogMessage("[WhiskerAllInOne] BP_MapLoad bound.", true)
+}
+
+on ReceiveEndPlay(reason: EEndPlayReason) {
+    RestoreAll()
+}
+
+on InputKey(InputKey: "F8", bExecuteWhenPaused: true).Pressed {
+    TogglePanel()
+}
+
+private fn InitDefaultSettings() {
+    Settings.Add("moveSpeed", 1.0)
+    Settings.Add("carryCap", 1.0)
+    Settings.Add("workSpeed", 1.0)
+    Settings.Add("debuffScale", 1.0)
+    Settings.Add("cropYield", 1.0)
+    Settings.Add("cropGrowth", 1.0)
+    Settings.Add("soilRecovery", 1.0)
+    Settings.Add("rockClearSpeed", 1.0)
+    Settings.Add("treeChopSpeed", 1.0)
+    Settings.Add("stoneMineSpeed", 1.0)
+    Settings.Add("oreMineSpeed", 1.0)
+    Settings.Add("woodYield", 1.0)
+    Settings.Add("oreYield", 1.0)
+    Settings.Add("earthworksSpeed", 1.0)
+    Settings.Add("industrySpeed", 1.0)
+    Settings.Add("researchSpeed", 1.0)
+    Settings.Add("educationSpeed", 1.0)
+    Settings.Add("transportSpeed", 1.0)
+    Settings.Add("toolWear", 1.0)
+}
+
+private fn OnLoadingFinished() {
+    let sysRes = ArcoSystems.GetArcoSys()
+    if sysRes.out_isValid {
+        Sys = sysRes.ReturnValue
+    } else {
+        Sys = GameplayStatics.GetActorOfClass(ArcoSystems)
+    }
+    CaptureBaselines()
+    LoadSavedSettings()
+    ApplyAllSettings()
+    RefreshGlobalWorldEffect()
+    MountUI()
+    IsReady = true
+    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Colony ready, UI mounted.", true)
+}
+
+private fn MountUI() {
+    let pc = GameplayStatics.GetPlayerController(0)
+    HudToggle = create_widget(WBP_HudToggle, pc)
+    HudToggle.AddToViewport(60)
+    HudToggle.Toggled.bind(TogglePanel)
+
+    ConfigPanel = create_widget(WBP_ConfigPanel, pc)
+    ConfigPanel.AddToViewport(50)
+    ConfigPanel.SetVisibility(ESlateVisibility.Collapsed)
+    ConfigPanel.SyncValues(Settings)
+    ConfigPanel.SettingChanged.bind(OnSettingChanged)
+    ConfigPanel.CategoryResetRequested.bind(OnCategoryReset)
+    ConfigPanel.ResetAllRequested.bind(OnResetAll)
+    ConfigPanel.CloseRequested.bind(ClosePanel)
+}
+
+private fn TogglePanel() {
+    if !KismetSystemLibrary.IsValid(ConfigPanel) {
+        return
+    }
+    IsPanelOpen = !IsPanelOpen
+    if IsPanelOpen {
+        ConfigPanel.SyncValues(Settings)
+        ConfigPanel.SetVisibility(ESlateVisibility.SelfHitTestInvisible)
+    } else {
+        ConfigPanel.SetVisibility(ESlateVisibility.Collapsed)
+    }
+    if KismetSystemLibrary.IsValid(HudToggle) {
+        HudToggle.SetActiveState(IsPanelOpen)
+    }
+}
+
+private fn ClosePanel() {
+    IsPanelOpen = false
+    if KismetSystemLibrary.IsValid(ConfigPanel) {
+        ConfigPanel.SetVisibility(ESlateVisibility.Collapsed)
+    }
+    if KismetSystemLibrary.IsValid(HudToggle) {
+        HudToggle.SetActiveState(false)
+    }
+}
+
+private fn LoadSavedSettings() {
+    let api = ModAPI.GetModAPI()
+    if api.HasModSaveData(ModId, "chopYield") {
+        let legacyYield = float(api.ReadModSaveData(ModId, "chopYield", "1.0"))
+        if !api.HasModSaveData(ModId, "woodYield") {
+            Settings.Add("woodYield", legacyYield)
+        }
+        if !api.HasModSaveData(ModId, "oreYield") {
+            Settings.Add("oreYield", legacyYield)
+        }
+    }
+    for key, defVal in Settings {
+        if api.HasModSaveData(ModId, key) {
+            let raw = api.ReadModSaveData(ModId, key, string(defVal))
+            Settings.Add(key, float(raw))
+        }
+    }
+}
+
+private fn SaveSetting(key: string, val: float) {
+    ModAPI.GetModAPI().WriteModSaveData(ModId, key, string(val))
+}
+
+private fn OnSettingChanged(key: string, val: float) {
+    Settings.Add(key, val)
+    SaveSetting(key, val)
+    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Setting changed: " + key + " = " + string(val), true)
+    ApplyCategory(key)
+}
+
+private fn OnCategoryReset(category: string) {
+    if category == "whiskers" {
+        ResetKey("moveSpeed", 1.0)
+        ResetKey("carryCap", 1.0)
+        ResetKey("workSpeed", 1.0)
+        ResetKey("debuffScale", 1.0)
+        ApplyAgentModifiers()
+        ApplyMoveSpeed()
+    } else if category == "crops" {
+        ResetKey("cropYield", 1.0)
+        ResetKey("cropGrowth", 1.0)
+        ResetKey("soilRecovery", 1.0)
+        ResetKey("rockClearSpeed", 1.0)
+        ApplyCropsAndSoil()
+    } else if category == "mining" {
+        ResetKey("treeChopSpeed", 1.0)
+        ResetKey("stoneMineSpeed", 1.0)
+        ResetKey("oreMineSpeed", 1.0)
+        ResetKey("woodYield", 1.0)
+        ResetKey("oreYield", 1.0)
+        ResetKey("earthworksSpeed", 1.0)
+        ApplyChoppables()
+        ApplyEarthworks()
+    } else if category == "industry" {
+        ResetKey("industrySpeed", 1.0)
+        ResetKey("researchSpeed", 1.0)
+        ResetKey("educationSpeed", 1.0)
+        ResetKey("transportSpeed", 1.0)
+        ResetKey("toolWear", 1.0)
+        ApplyIndustryAndResearch()
+        ApplyEducation()
+        ApplyTransport()
+        ApplyChoppables()
+    }
+    if KismetSystemLibrary.IsValid(ConfigPanel) {
+        ConfigPanel.SyncValues(Settings)
+    }
+}
+
+private fn ResetKey(key: string, val: float) {
+    Settings.Add(key, val)
+    SaveSetting(key, val)
+}
+
+private fn OnResetAll() {
+    for key, _ in Settings {
+        Settings.Add(key, 1.0)
+        SaveSetting(key, 1.0)
+    }
+    if KismetSystemLibrary.IsValid(ConfigPanel) {
+        ConfigPanel.SyncValues(Settings)
+    }
+    ApplyAllSettings()
+}
+
+private fn ReadTableFloat(table: name, row: name, col: name, fallback: float) -> float {
+    let s = ModAPI.GetModAPI().ReadDataTableValue(table, row, col)
+    if s == "" {
+        return fallback
+    }
+    return float(s)
+}
+
+private fn ReadTableInt(table: name, row: name, col: name, fallback: int) -> int {
+    let s = ModAPI.GetModAPI().ReadDataTableValue(table, row, col)
+    if s == "" {
+        return fallback
+    }
+    return int(s)
+}
+
+private fn CaptureBaselines() {
+    let api = ModAPI.GetModAPI()
+    OrigBaseWhiskerSpeed = ReadTableFloat("SystemTunes", "baseWhiskerSpeed", "FloatValue", 70.0)
+    OrigGlobalCropYield = ReadTableFloat("SystemTunes", "GlobalCropYieldFactor", "FloatValue", 1.0)
+
+    let eduKeys: array<name> = [
+        "educationDuration",
+        "educationGuildDuration",
+        "educationApprenticeDuration",
+        "educationMasterDuration",
+        "educationEducatedDuration",
+        "educationSailorDuration",
+        "educationOfficerDuration"
+    ]
+    for k in eduKeys {
+        OrigEduDurations.Add(k, ReadTableFloat("SystemTunes", k, "FloatValue", 360.0))
+    }
+
+    let gi = cast(GameplayStatics.GetGameInstance(), ArcoGameInstance)
+    if KismetSystemLibrary.IsValid(gi) {
+        if KismetSystemLibrary.IsValid(gi.m_agentModifiersLookup) {
+            let rows = DataTableFunctionLibrary.GetDataTableRowNames(gi.m_agentModifiersLookup).OutRowNames
+            for r in rows {
+                if r != "mod.whiskerallinone.global" {
+                    OrigModSpeed.Add(r, ReadTableInt("AgentModifiers", r, "speedMod", 0))
+                    OrigModCarry.Add(r, ReadTableInt("AgentModifiers", r, "carryMod", 0))
+                    OrigModProd.Add(r, ReadTableInt("AgentModifiers", r, "productivityMod", 0))
+                }
+            }
+        }
+        if KismetSystemLibrary.IsValid(gi.m_industryRecipeDefs) {
+            let rows = DataTableFunctionLibrary.GetDataTableRowNames(gi.m_industryRecipeDefs).OutRowNames
+            for r in rows {
+                OrigRecipeTimes.Add(r, ReadTableInt("IndustryRecipes", r, "recipeTime", 144))
+            }
+        }
+        if KismetSystemLibrary.IsValid(gi.m_techUnlocks) {
+            let rows = DataTableFunctionLibrary.GetDataTableRowNames(gi.m_techUnlocks).OutRowNames
+            for r in rows {
+                OrigUnlockCosts.Add(r, ReadTableInt("unlocks", r, "scienceCost", 0))
+            }
+        }
+    }
+
+    let fallbackCrops: array<name> = ["berries", "flax", "wheat", "cotton", "mushroom", "tealeaves", "peppers", "wood"]
+    for r in fallbackCrops {
+        let g = ReadTableFloat("Crops", r, "GrowthPeriodInYears", -1.0)
+        if g > 0.0 {
+            OrigCropGrowth.Add(r, g)
+        }
+    }
+
+    if KismetSystemLibrary.IsValid(Sys) {
+        if KismetSystemLibrary.IsValid(Sys.m_terrain.FarmCropConfig.MasterSyncData) {
+            let cropRows = DataTableFunctionLibrary.GetDataTableRowNames(Sys.m_terrain.FarmCropConfig.MasterSyncData).OutRowNames
+            for r in cropRows {
+                if !OrigCropGrowth.Contains(r) {
+                    OrigCropGrowth.Add(r, ReadTableFloat("Crops", r, "GrowthPeriodInYears", 0.1))
+                }
+            }
+        }
+        OrigTerrainCropYield = float(Sys.m_terrain.GlobalCropYieldFactor)
+        OrigExtCropGrowth = float(Sys.m_terrain.ExternalCropGrowthModifier)
+        OrigExtCropYield = float(Sys.m_terrain.ExternalCropYieldModifier)
+        OrigNutrientRecoveryYears = float(Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery)
+        CaptureWorldObjects()
+        api.LogMessage("[WhiskerAllInOne] Terrain: yield=" + string(OrigTerrainCropYield) + " extGrowth=" + string(OrigExtCropGrowth) + " extYield=" + string(OrigExtCropYield) + " recoveryYrs=" + string(OrigNutrientRecoveryYears) + " farmCells=" + string(Sys.m_terrain.FarmCells.Length()) + " agents=" + string(Sys.m_worldMeta.Population.agents.Length()) + " camps=" + string(Sys.m_worldMeta.m_terraformCamps.Length()) + " dumps=" + string(Sys.m_worldMeta.m_stoneDumps.Length()) + " inds=" + string(Sys.m_worldMeta.industries_components.Length()), true)
+    }
+
+    api.LogMessage("[WhiskerAllInOne] Baselines: mods=" + string(OrigModSpeed.Length()) + " crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
+}
+
+private fn CaptureChoppable(c: Choppable) {
+    if !KismetSystemLibrary.IsValid(c) {
+        return
+    }
+    if !OrigChopTime.Contains(c) {
+        OrigChopTime.Add(c, float(c.baseChopTime))
+        let cName = KismetSystemLibrary.GetObjectName(c)
+        for oreName, oreTime in c.oreChopTimes {
+            OrigOreChopTimes.Add(cName + "|" + string(oreName), float(oreTime))
+        }
+        OrigChopYield.Add(c, c.nReturnedOnChop)
+        OrigChopWear.Add(c, float(c.baseToolWear))
+    }
+}
+
+private fn CaptureWorldObjects() {
+    if !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    for c in Sys.m_worldMeta.harvestableComponents {
+        CaptureChoppable(c)
+    }
+    for c in Sys.m_worldMeta.mineHarvestables {
+        CaptureChoppable(c)
+    }
+    for s in Sys.m_worldMeta.slides_components {
+        if KismetSystemLibrary.IsValid(s) && !OrigSlideSpeed.Contains(s) {
+            OrigSlideSpeed.Add(s, float(s.m_maxSpeed))
+            OrigSlideAccel.Add(s, float(s.m_accel))
+        }
+    }
+    if KismetSystemLibrary.IsValid(Sys.m_elevatorSystem) {
+        for elev in Sys.m_elevatorSystem.m_elevatorShafts {
+            if KismetSystemLibrary.IsValid(elev) && !OrigElevSpeed.Contains(elev) {
+                OrigElevSpeed.Add(elev, float(elev.m_platformMaxSpeed))
+                OrigElevAccel.Add(elev, float(elev.m_platformAccel))
+            }
+        }
+    }
+    for l in Sys.m_worldMeta.ladders_components {
+        if KismetSystemLibrary.IsValid(l) && !OrigLadderSpeed.Contains(l) {
+            OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
+            OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
+        }
+    }
+    for l in Sys.m_worldMeta.ladders_components_ticking {
+        if KismetSystemLibrary.IsValid(l) && !OrigLadderSpeed.Contains(l) {
+            OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
+            OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
+        }
+    }
+    for st in Sys.m_worldMeta.stairs_components {
+        if KismetSystemLibrary.IsValid(st) && !OrigStairSpeed.Contains(st) {
+            OrigStairSpeed.Add(st, float(st.m_config.m_stairBaseSpeed))
+            OrigStairCooldown.Add(st, float(st.m_config.m_entryCooldown))
+        }
+    }
+    for tc in Sys.m_worldMeta.m_terraformCells {
+        if KismetSystemLibrary.IsValid(tc) && !OrigTerraformWorkTime.Contains(tc) {
+            OrigTerraformWorkTime.Add(tc, float(tc.workTimePerCycle))
+        }
+    }
+}
+
+private fn ApplyAllSettings() {
+    ApplyAgentModifiers()
+    ApplyMoveSpeed()
+    ApplyCropsAndSoil()
+    ApplyChoppables()
+    ApplyEarthworks()
+    ApplyIndustryAndResearch()
+    ApplyEducation()
+    ApplyTransport()
+}
+
+private fn ApplyCategory(key: string) {
+    if key == "moveSpeed" || key == "carryCap" || key == "workSpeed" || key == "debuffScale" {
+        ApplyAgentModifiers()
+        ApplyMoveSpeed()
+    } else if key == "cropYield" || key == "cropGrowth" || key == "soilRecovery" || key == "rockClearSpeed" {
+        ApplyCropsAndSoil()
+    } else if key == "treeChopSpeed" || key == "stoneMineSpeed" || key == "oreMineSpeed" || key == "woodYield" || key == "oreYield" || key == "toolWear" {
+        ApplyChoppables()
+    } else if key == "earthworksSpeed" {
+        ApplyEarthworks()
+    } else if key == "industrySpeed" || key == "researchSpeed" {
+        ApplyIndustryAndResearch()
+    } else if key == "educationSpeed" {
+        ApplyEducation()
+    } else if key == "transportSpeed" {
+        ApplyTransport()
+    }
+}
+
+private fn RefreshGlobalWorldEffect() {
+    if !KismetSystemLibrary.IsValid(Sys) || !KismetSystemLibrary.IsValid(Sys.m_worldEffects) {
+        return
+    }
+    let pc = cast(GameplayStatics.GetPlayerController(0), PlayerController_Play)
+    let moveMult = Settings["moveSpeed"]
+    let carryMult = Settings["carryCap"]
+    let workMult = Settings["workSpeed"]
+    let needActive = moveMult != 1.0 || carryMult != 1.0 || workMult != 1.0
+
+    // Tier 1: Try WorldEffect console command targeting PlayerController
+    if KismetSystemLibrary.IsValid(pc) {
+        KismetSystemLibrary.ExecuteConsoleCommand("Arco_RemoveWorldEffect worldeffect.whiskerallinone", pc)
+        if needActive {
+            KismetSystemLibrary.ExecuteConsoleCommand("Arco_SpawnWorldEffect worldeffect.whiskerallinone", pc)
+        }
+    }
+    let hasWe = Sys.m_worldEffects.m_activeWorldEffects.Contains("worldeffect.whiskerallinone")
+
+    // Tier 2: Try native Gameplay Policy HudActions
+    let hasPol = false
+    if !hasWe && KismetSystemLibrary.IsValid(pc) && KismetSystemLibrary.IsValid(Sys.m_policies) {
+        if Sys.m_worldEffects.m_activeWorldEffects.Contains("policy.whiskerallinone") {
+            let actCancel = HudAction(action: "cancelPolicy", paramName: "policy.whiskerallinone", paramString: "policy.whiskerallinone")
+            pc.HandleHudAction(actCancel)
+        }
+        if PolicySlotBoosted && Sys.m_policies.m_nMaxPolicySlots > 0 {
+            Sys.m_policies.m_nMaxPolicySlots = Sys.m_policies.m_nMaxPolicySlots - 1
+            PolicySlotBoosted = false
+        }
+        if needActive {
+            if Sys.m_policies.m_policySlots.Length() >= Sys.m_policies.m_nMaxPolicySlots {
+                Sys.m_policies.m_nMaxPolicySlots = Sys.m_policies.m_nMaxPolicySlots + 1
+                PolicySlotBoosted = true
+            }
+            let actUnlock = HudAction(action: "unlockPolicy", paramName: "policy.whiskerallinone", paramString: "policy.whiskerallinone")
+            pc.HandleHudAction(actUnlock)
+
+            let actEnact = HudAction(action: "enactPolicy", paramName: "policy.whiskerallinone", paramString: "policy.whiskerallinone")
+            pc.HandleHudAction(actEnact)
+        }
+        hasPol = Sys.m_worldEffects.m_activeWorldEffects.Contains("policy.whiskerallinone")
+    }
+
+    GlobalEffectActive = hasWe || hasPol
+    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] RefreshWorldEffect: hasWe=" + string(hasWe) + " hasPol=" + string(hasPol) + " active=" + string(GlobalEffectActive), true)
+}
+
+private fn ApplyMoveSpeed() {
+    let moveMult = Settings["moveSpeed"]
+    if GlobalEffectActive || DirectModActive {
+        ModAPI.GetModAPI().WriteDataTableValue("SystemTunes", "baseWhiskerSpeed", "FloatValue", string(OrigBaseWhiskerSpeed))
+    } else {
+        ModAPI.GetModAPI().WriteDataTableValue("SystemTunes", "baseWhiskerSpeed", "FloatValue", string(OrigBaseWhiskerSpeed * moveMult))
+    }
+}
+
+private fn ApplyDirectWhiskerMod(needActive: bool) {
+    if !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    if needActive {
+        let gm = ArcoGameInstance.GetAgentModifier(self, "mod.whiskerallinone.global")
+        if gm.ReturnValue {
+            Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all.Add("mod.whiskerallinone.global", gm.out_modifier)
+            for _, ag in Sys.m_worldMeta.Population.agents {
+                if KismetSystemLibrary.IsValid(ag) {
+                    ag.m_state.modifierState.activeModifiers_all.Add("mod.whiskerallinone.global", gm.out_modifier)
+                }
+            }
+            DirectModActive = true
+            return
+        }
+    }
+    Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all.Remove("mod.whiskerallinone.global")
+    for _, ag in Sys.m_worldMeta.Population.agents {
+        if KismetSystemLibrary.IsValid(ag) {
+            ag.m_state.modifierState.activeModifiers_all.Remove("mod.whiskerallinone.global")
+        }
+    }
+    DirectModActive = false
+}
+
+private fn ApplyAgentModifiers() {
+    let api = ModAPI.GetModAPI()
+    let moveMult = Settings["moveSpeed"]
+    let carryMult = Settings["carryCap"]
+    let workMult = Settings["workSpeed"]
+    let debuff = Settings["debuffScale"]
+    let needActive = moveMult != 1.0 || carryMult != 1.0 || workMult != 1.0
+
+    let gSpeed = KismetMathLibrary.Round((moveMult - 1.0) * 100.0)
+    let gCarry = KismetMathLibrary.Round((carryMult - 1.0) * 3.0)
+    let gProd = KismetMathLibrary.Round((workMult - 1.0) * 100.0)
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "speedMod", string(gSpeed))
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "carryMod", string(gCarry))
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "productivityMod", string(gProd))
+
+    EffectDirty = true
+    EffectDebounce = 0.25
+    ApplyDirectWhiskerMod(needActive)
+
+    for row, origS in OrigModSpeed {
+        let newS = origS
+        if origS < 0 {
+            newS = KismetMathLibrary.Round(float(origS) * debuff)
+        } else if !GlobalEffectActive && !DirectModActive && origS > 0 {
+            newS = KismetMathLibrary.Round(float(origS) * moveMult)
+        }
+        api.WriteDataTableValue("AgentModifiers", row, "speedMod", string(newS))
+    }
+
+    for row, origC in OrigModCarry {
+        let newC = origC
+        if origC < 0 {
+            newC = KismetMathLibrary.Round(float(origC) * debuff)
+        } else if !GlobalEffectActive && !DirectModActive && origC > 0 {
+            newC = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(origC) * carryMult))
+        }
+        api.WriteDataTableValue("AgentModifiers", row, "carryMod", string(newC))
+    }
+
+    for row, origP in OrigModProd {
+        let newP = origP
+        if origP < 0 {
+            newP = KismetMathLibrary.Round(float(origP) * debuff)
+        } else if !GlobalEffectActive && !DirectModActive && origP > 0 {
+            newP = KismetMathLibrary.Round(float(origP) * workMult)
+        }
+        api.WriteDataTableValue("AgentModifiers", row, "productivityMod", string(newP))
+    }
+}
+
+private fn ApplyCropsAndSoil() {
+    let api = ModAPI.GetModAPI()
+    let yieldMult = Settings["cropYield"]
+    let growthMult = Settings["cropGrowth"]
+    let soilMult = Settings["soilRecovery"]
+
+    api.WriteDataTableValue("SystemTunes", "GlobalCropYieldFactor", "FloatValue", string(OrigGlobalCropYield * yieldMult))
+    for row, origG in OrigCropGrowth {
+        let nextG = KismetMathLibrary.FMax(0.002, origG / growthMult)
+        api.WriteDataTableValue("Crops", row, "GrowthPeriodInYears", string(nextG))
+    }
+
+    if KismetSystemLibrary.IsValid(Sys) {
+        Sys.m_terrain.GlobalCropYieldFactor = OrigTerrainCropYield * yieldMult
+        if OrigExtCropYield > 0.0 {
+            Sys.m_terrain.ExternalCropYieldModifier = OrigExtCropYield * yieldMult
+        }
+        if OrigExtCropGrowth > 0.0 {
+            Sys.m_terrain.ExternalCropGrowthModifier = OrigExtCropGrowth * growthMult
+        }
+        Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery = KismetMathLibrary.FMax(0.01, OrigNutrientRecoveryYears / soilMult)
+    }
+}
+
+private fn ApplyOneChoppable(c: Choppable) {
+    if !KismetSystemLibrary.IsValid(c) {
+        return
+    }
+    CaptureChoppable(c)
+    let treeMult = Settings["treeChopSpeed"]
+    let stoneMult = Settings["stoneMineSpeed"]
+    let oreMult = Settings["oreMineSpeed"]
+    let yieldMult = if c.bMineable { Settings["oreYield"] } else { Settings["woodYield"] }
+    let wearMult = Settings["toolWear"]
+
+    let baseT = OrigChopTime[c]
+    let speedMult = treeMult
+    if c.bMineable {
+        if c.ResourceType == "stone" {
+            speedMult = stoneMult
+        } else {
+            speedMult = oreMult
+        }
+    }
+    c.baseChopTime = KismetMathLibrary.FMax(0.1, baseT / speedMult)
+
+    let cName = KismetSystemLibrary.GetObjectName(c)
+    let scaledOres: map<name, float32> = {}
+    for oreName, oreTime in c.oreChopTimes {
+        let ok = cName + "|" + string(oreName)
+        let origOT = if OrigOreChopTimes.Contains(ok) { OrigOreChopTimes[ok] } else { float(oreTime) }
+        scaledOres.Add(oreName, KismetMathLibrary.FMax(0.1, origOT / oreMult))
+    }
+    c.oreChopTimes = scaledOres
+    c.nReturnedOnChop = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(OrigChopYield[c]) * yieldMult))
+    c.baseToolWear = OrigChopWear[c] * wearMult
+}
+
+private fn ApplyChoppables() {
+    if !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    for c in Sys.m_worldMeta.harvestableComponents {
+        ApplyOneChoppable(c)
+    }
+    for c in Sys.m_worldMeta.mineHarvestables {
+        ApplyOneChoppable(c)
+    }
+}
+
+private fn ApplyEarthworks() {
+    if !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    let fillMult = Settings["earthworksSpeed"]
+    for tc in Sys.m_worldMeta.m_terraformCells {
+        if KismetSystemLibrary.IsValid(tc) {
+            if !OrigTerraformWorkTime.Contains(tc) {
+                OrigTerraformWorkTime.Add(tc, float(tc.workTimePerCycle))
+            }
+            tc.workTimePerCycle = KismetMathLibrary.FMax(0.05, OrigTerraformWorkTime[tc] / fillMult)
+        }
+    }
+}
+
+private fn ApplyIndustryAndResearch() {
+    let api = ModAPI.GetModAPI()
+    let indMult = Settings["industrySpeed"]
+    let resMult = Settings["researchSpeed"]
+
+    for row, origT in OrigRecipeTimes {
+        let isRes = row == "recipe.basicResearch" || row == "recipe.advancedResearch"
+        let mult = if isRes { resMult } else { indMult }
+        let nextT = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(origT) / mult))
+        api.WriteDataTableValue("IndustryRecipes", row, "recipeTime", string(nextT))
+    }
+
+    for row, origCost in OrigUnlockCosts {
+        if origCost > 0 {
+            let nextCost = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(origCost) / resMult))
+            api.WriteDataTableValue("unlocks", row, "scienceCost", string(nextCost))
+        }
+    }
+}
+
+private fn ApplyEducation() {
+    let api = ModAPI.GetModAPI()
+    let eduMult = Settings["educationSpeed"]
+    for row, origD in OrigEduDurations {
+        let nextD = KismetMathLibrary.FMax(1.0, origD / eduMult)
+        api.WriteDataTableValue("SystemTunes", row, "FloatValue", string(nextD))
+    }
+}
+
+private fn ApplyTransport() {
+    if !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    let tMult = Settings["transportSpeed"]
+    for s in Sys.m_worldMeta.slides_components {
+        if KismetSystemLibrary.IsValid(s) {
+            if !OrigSlideSpeed.Contains(s) {
+                OrigSlideSpeed.Add(s, float(s.m_maxSpeed))
+                OrigSlideAccel.Add(s, float(s.m_accel))
+            }
+            s.m_maxSpeed = OrigSlideSpeed[s] * tMult
+            s.m_accel = OrigSlideAccel[s] * tMult
+        }
+    }
+    if KismetSystemLibrary.IsValid(Sys.m_elevatorSystem) {
+        for elev in Sys.m_elevatorSystem.m_elevatorShafts {
+            if KismetSystemLibrary.IsValid(elev) {
+                if !OrigElevSpeed.Contains(elev) {
+                    OrigElevSpeed.Add(elev, float(elev.m_platformMaxSpeed))
+                    OrigElevAccel.Add(elev, float(elev.m_platformAccel))
+                }
+                elev.m_platformMaxSpeed = OrigElevSpeed[elev] * tMult
+                elev.m_platformAccel = OrigElevAccel[elev] * tMult
+            }
+        }
+    }
+    for l in Sys.m_worldMeta.ladders_components {
+        if KismetSystemLibrary.IsValid(l) {
+            if !OrigLadderSpeed.Contains(l) {
+                OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
+                OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
+            }
+            l.ladderSpeedMult = OrigLadderSpeed[l] * tMult
+            l.timeBetweenClimbers = OrigLadderCooldown[l] / tMult
+        }
+    }
+    for l in Sys.m_worldMeta.ladders_components_ticking {
+        if KismetSystemLibrary.IsValid(l) {
+            if !OrigLadderSpeed.Contains(l) {
+                OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
+                OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
+            }
+            l.ladderSpeedMult = OrigLadderSpeed[l] * tMult
+            l.timeBetweenClimbers = OrigLadderCooldown[l] / tMult
+        }
+    }
+    for st in Sys.m_worldMeta.stairs_components {
+        if KismetSystemLibrary.IsValid(st) {
+            if !OrigStairSpeed.Contains(st) {
+                OrigStairSpeed.Add(st, float(st.m_config.m_stairBaseSpeed))
+                OrigStairCooldown.Add(st, float(st.m_config.m_entryCooldown))
+            }
+            st.m_config.m_stairBaseSpeed = OrigStairSpeed[st] * tMult
+            st.m_config.m_entryCooldown = OrigStairCooldown[st] / tMult
+        }
+    }
+}
+
+private fn OnWhiskerSpawned(whisker: Actor) {
+    if !IsReady || GlobalEffectActive || !DirectModActive {
+        return
+    }
+    let ag = cast(whisker, Prototype_Agent)
+    if KismetSystemLibrary.IsValid(ag) {
+        let gm = ArcoGameInstance.GetAgentModifier(self, "mod.whiskerallinone.global")
+        if gm.ReturnValue {
+            ag.m_state.modifierState.activeModifiers_all.Add("mod.whiskerallinone.global", gm.out_modifier)
+        }
+    }
+}
+
+private fn OnBuildingSpawned(building: Actor) {
+    CaptureWorldObjects()
+    ApplyChoppables()
+    ApplyEarthworks()
+    ApplyIndustryAndResearch()
+    ApplyTransport()
+}
+
+private fn OnConstructionSpawned(actor: Actor) {
+    CaptureWorldObjects()
+    ApplyChoppables()
+    ApplyEarthworks()
+}
+
+private fn OnDayStart(day: int) {
+    if !IsReady {
+        return
+    }
+    CaptureWorldObjects()
+    ApplyAllSettings()
+}
+
+on ReceiveTick(dt: float) {
+    if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    if WatchdogCooldown > 0.0 {
+        WatchdogCooldown = KismetMathLibrary.FMax(0.0, WatchdogCooldown - dt)
+    }
+    if EffectDirty {
+        EffectDebounce = EffectDebounce - dt
+        if EffectDebounce <= 0.0 {
+            EffectDirty = false
+            RefreshGlobalWorldEffect()
+            let needActiveNow = Settings["moveSpeed"] != 1.0 || Settings["carryCap"] != 1.0 || Settings["workSpeed"] != 1.0
+            ApplyDirectWhiskerMod(needActiveNow)
+            ApplyMoveSpeed()
+        }
+    }
+
+    SyncAccum += dt
+    if SyncAccum >= 1.0 {
+        SyncAccum = 0.0
+        let moveMult = Settings["moveSpeed"]
+        let carryMult = Settings["carryCap"]
+        let workMult = Settings["workSpeed"]
+        let needActive = moveMult != 1.0 || carryMult != 1.0 || workMult != 1.0
+        if needActive && !EffectDirty {
+            let expSpd = KismetMathLibrary.Round((moveMult - 1.0) * 100.0)
+            let expCar = KismetMathLibrary.Round((carryMult - 1.0) * 3.0)
+            let expPrd = KismetMathLibrary.Round((workMult - 1.0) * 100.0)
+            let hasWe = Sys.m_worldEffects.m_activeWorldEffects.Contains("worldeffect.whiskerallinone")
+            let hasPol = Sys.m_worldEffects.m_activeWorldEffects.Contains("policy.whiskerallinone")
+            let hasPop = Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all.Contains("mod.whiskerallinone.global")
+            let missingCount = 0
+            let staleCount = 0
+            for _, ag in Sys.m_worldMeta.Population.agents {
+                if KismetSystemLibrary.IsValid(ag) {
+                    if !ag.m_state.modifierState.activeModifiers_all.Contains("mod.whiskerallinone.global") {
+                        missingCount += 1
+                    } else {
+                        let m = ag.m_state.modifierState.activeModifiers_all["mod.whiskerallinone.global"]
+                        if m.speedMod != expSpd || m.carryMod != expCar || m.productivityMod != expPrd {
+                            staleCount += 1
+                        }
+                    }
+                }
+            }
+            if (!hasWe && !hasPol) || !hasPop || missingCount > 0 || staleCount > 0 {
+                ApplyDirectWhiskerMod(true)
+                if WatchdogCooldown <= 0.0 {
+                    WatchdogCooldown = 3.0
+                    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Watchdog restore: we=" + string(hasWe) + " pop=" + string(hasPop) + " missing=" + string(missingCount) + " stale=" + string(staleCount), true)
+                    RefreshGlobalWorldEffect()
+                }
+            }
+        }
+        let chopTotal = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
+        if chopTotal != LastChopCount {
+            LastChopCount = chopTotal
+            CaptureWorldObjects()
+            ApplyChoppables()
+        }
+        let transTotal = Sys.m_worldMeta.ladders_components.Length() + Sys.m_worldMeta.stairs_components.Length() + Sys.m_worldMeta.slides_components.Length()
+        if transTotal != LastTransportCount {
+            LastTransportCount = transTotal
+            CaptureWorldObjects()
+            ApplyTransport()
+        }
+        let campTotal = Sys.m_worldMeta.m_terraformCells.Length()
+        if campTotal != LastCampCount {
+            LastCampCount = campTotal
+            CaptureWorldObjects()
+            ApplyEarthworks()
+        }
+    }
+
+    let rockMult = Settings["rockClearSpeed"]
+    if rockMult <= 1.0 {
+        return
+    }
+    RockAccum += dt
+    if RockAccum < 0.5 {
+        return
+    }
+    RockAccum = 0.0
+
+    let cells = Sys.m_terrain.FarmCells
+    let fields = Sys.m_terrain.FarmFields
+    for fc in cells {
+        let fIdx = fc.FieldIndex
+        if fIdx >= 0 && fIdx < fields.Length() && int(fields[fIdx].RemovingRocksActive) != 0 {
+            let cIdx = fc.CellIndex
+            if cIdx >= 0 && cIdx < Sys.m_terrain.Cells.Length() {
+                let curRocks = int(Sys.m_terrain.Cells[cIdx].Rocks)
+                if PrevFarmRocks.Contains(cIdx) {
+                    let prev = PrevFarmRocks[cIdx]
+                    if curRocks < prev && curRocks > 0 {
+                        let delta = prev - curRocks
+                        let extra = KismetMathLibrary.Round(float(delta) * (rockMult - 1.0))
+                        let nextR = KismetMathLibrary.Max(0, curRocks - extra)
+                        Sys.m_terrain.Cells[cIdx].Rocks = KismetMathLibrary.Conv_IntToByte(nextR)
+                        PrevFarmRocks.Add(cIdx, nextR)
+                    } else {
+                        PrevFarmRocks.Add(cIdx, curRocks)
+                    }
+                } else {
+                    PrevFarmRocks.Add(cIdx, curRocks)
+                }
+            }
+        }
+    }
+}
+
+private fn RestoreAll() {
+    let pc = cast(GameplayStatics.GetPlayerController(0), PlayerController_Play)
+    if KismetSystemLibrary.IsValid(pc) {
+        KismetSystemLibrary.ExecuteConsoleCommand("Arco_RemoveWorldEffect worldeffect.whiskerallinone", pc)
+        if KismetSystemLibrary.IsValid(Sys) && KismetSystemLibrary.IsValid(Sys.m_worldEffects) && Sys.m_worldEffects.m_activeWorldEffects.Contains("policy.whiskerallinone") {
+            let actCancel = HudAction(action: "cancelPolicy", paramName: "policy.whiskerallinone", paramString: "policy.whiskerallinone")
+            pc.HandleHudAction(actCancel)
+        }
+    }
+    if PolicySlotBoosted && KismetSystemLibrary.IsValid(Sys) && KismetSystemLibrary.IsValid(Sys.m_policies) && Sys.m_policies.m_nMaxPolicySlots > 0 {
+        Sys.m_policies.m_nMaxPolicySlots = Sys.m_policies.m_nMaxPolicySlots - 1
+        PolicySlotBoosted = false
+    }
+    if KismetSystemLibrary.IsValid(Sys) {
+        Sys.m_worldMeta.Population.m_globalModifiersState.activeModifiers_all.Remove("mod.whiskerallinone.global")
+        for _, ag in Sys.m_worldMeta.Population.agents {
+            if KismetSystemLibrary.IsValid(ag) {
+                ag.m_state.modifierState.activeModifiers_all.Remove("mod.whiskerallinone.global")
+            }
+        }
+    }
+    let api = ModAPI.GetModAPI()
+    api.WriteDataTableValue("SystemTunes", "baseWhiskerSpeed", "FloatValue", string(OrigBaseWhiskerSpeed))
+    api.WriteDataTableValue("SystemTunes", "GlobalCropYieldFactor", "FloatValue", string(OrigGlobalCropYield))
+    for row, origD in OrigEduDurations {
+        api.WriteDataTableValue("SystemTunes", row, "FloatValue", string(origD))
+    }
+    for row, origG in OrigCropGrowth {
+        api.WriteDataTableValue("Crops", row, "GrowthPeriodInYears", string(origG))
+    }
+    for row, origS in OrigModSpeed {
+        api.WriteDataTableValue("AgentModifiers", row, "speedMod", string(origS))
+    }
+    for row, origC in OrigModCarry {
+        api.WriteDataTableValue("AgentModifiers", row, "carryMod", string(origC))
+    }
+    for row, origP in OrigModProd {
+        api.WriteDataTableValue("AgentModifiers", row, "productivityMod", string(origP))
+    }
+    for row, origT in OrigRecipeTimes {
+        api.WriteDataTableValue("IndustryRecipes", row, "recipeTime", string(origT))
+    }
+    for row, origCost in OrigUnlockCosts {
+        api.WriteDataTableValue("unlocks", row, "scienceCost", string(origCost))
+    }
+    if KismetSystemLibrary.IsValid(Sys) {
+        Sys.m_terrain.GlobalCropYieldFactor = OrigTerrainCropYield
+        Sys.m_terrain.ExternalCropYieldModifier = OrigExtCropYield
+        Sys.m_terrain.ExternalCropGrowthModifier = OrigExtCropGrowth
+        Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery = OrigNutrientRecoveryYears
+    }
+    for c, origT in OrigChopTime {
+        if KismetSystemLibrary.IsValid(c) {
+            c.baseChopTime = origT
+            let cName = KismetSystemLibrary.GetObjectName(c)
+            let restoredOres: map<name, float32> = {}
+            for oreName, curT in c.oreChopTimes {
+                let ok = cName + "|" + string(oreName)
+                let origOT = if OrigOreChopTimes.Contains(ok) { OrigOreChopTimes[ok] } else { float(curT) }
+                restoredOres.Add(oreName, origOT)
+            }
+            c.oreChopTimes = restoredOres
+            c.nReturnedOnChop = OrigChopYield[c]
+            c.baseToolWear = OrigChopWear[c]
+        }
+    }
+    for s, origSpd in OrigSlideSpeed {
+        if KismetSystemLibrary.IsValid(s) {
+            s.m_maxSpeed = origSpd
+            s.m_accel = OrigSlideAccel[s]
+        }
+    }
+    for e, origSpd in OrigElevSpeed {
+        if KismetSystemLibrary.IsValid(e) {
+            e.m_platformMaxSpeed = origSpd
+            e.m_platformAccel = OrigElevAccel[e]
+        }
+    }
+    for tc, origWt in OrigTerraformWorkTime {
+        if KismetSystemLibrary.IsValid(tc) {
+            tc.workTimePerCycle = origWt
+        }
+    }
+    for l, origSpd in OrigLadderSpeed {
+        if KismetSystemLibrary.IsValid(l) {
+            l.ladderSpeedMult = origSpd
+            l.timeBetweenClimbers = OrigLadderCooldown[l]
+        }
+    }
+    for st, origSpd in OrigStairSpeed {
+        if KismetSystemLibrary.IsValid(st) {
+            st.m_config.m_stairBaseSpeed = origSpd
+            st.m_config.m_entryCooldown = OrigStairCooldown[st]
+        }
+    }
+}

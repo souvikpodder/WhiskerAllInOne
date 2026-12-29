@@ -1,0 +1,84 @@
+blueprint WBP_MultiplierRow : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_MultiplierRow
+
+setting bCanCallInitializedWithoutPlayerContext = true
+
+var Key: string = ""
+var MinVal: float = 0.5
+var MaxVal: float = 21.0
+var StepVal: float = 0.5
+var DefaultVal: float = 1.0
+var IsInteger: bool = false
+var Suffix: string = "x"
+var SuppressEvent: bool = false
+
+dispatcher Changed(key: string, value: float)
+
+widget RowBox: HorizontalBox {
+    widget LabelSize: SizeBox(bOverride_WidthOverride: true, WidthOverride: 215.0) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center, Padding: Margin(Right: 8)) {
+        widget LabelText: TextBlock(Text: "Setting", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Regular_Font.LibreBaskerville-Regular_Font, Size: 12.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#efe3c8"))
+    }
+    widget ValueSlider: Slider(MinValue: 0.5, MaxValue: 21.0, StepSize: 0.5, MouseUsesStep: true, Value: 1.0, SliderBarColor: "#4a3b2c", SliderHandleColor: "#dfc07d") slot(Size: SlateChildSize(SizeRule: ESlateSizeRule.Fill, Value: 1.0), VerticalAlignment: EVerticalAlignment.VAlign_Center, Padding: Margin(Right: 8))
+    widget ValueSize: SizeBox(bOverride_WidthOverride: true, WidthOverride: 56.0) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center, Padding: Margin(Right: 8)) {
+        widget ValueText: TextBlock(Text: "1.0x", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 12.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#e6c373"), Justification: ETextJustify.Right)
+    }
+    widget RowResetBtn: Button(WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#33261be6"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#8c6d43cc"), Width: 1.0)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#4d3a2af5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#211811f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 3, Y: 3, Z: 3, W: 3), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.0)))) slot(VerticalAlignment: EVerticalAlignment.VAlign_Center) {
+        widget RowResetLbl: TextBlock(Text: "Rst", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/LibreBaskerville/LibreBaskerville-Bold_Font.LibreBaskerville-Bold_Font, Size: 10.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#d9c7a3"), Justification: ETextJustify.Center) slot(Padding: Margin(Left: 6, Top: 2, Right: 6, Bottom: 2))
+    }
+}
+
+on Construct {
+    ValueSlider.OnValueChanged.bind(HandleSliderChanged)
+    RowResetBtn.OnClicked.bind(HandleResetClicked)
+}
+
+fn Setup(key: string, label: string, minVal: float, maxVal: float, stepVal: float, initialVal: float, defaultVal: float, isInt: bool, suffix: string) {
+    Key = key
+    MinVal = minVal
+    MaxVal = maxVal
+    StepVal = stepVal
+    DefaultVal = defaultVal
+    IsInteger = isInt
+    Suffix = suffix
+    LabelText.SetText(text(label))
+    ValueSlider.SetMinValue(minVal)
+    ValueSlider.SetMaxValue(maxVal)
+    ValueSlider.SetStepSize(stepVal)
+    SetDisplayValue(initialVal)
+}
+
+fn SetDisplayValue(val: float) {
+    let clamped = KismetMathLibrary.FClamp(val, MinVal, MaxVal)
+    SuppressEvent = true
+    ValueSlider.SetValue(clamped)
+    SuppressEvent = false
+    UpdateLabel(clamped)
+}
+
+private fn UpdateLabel(val: float) {
+    if IsInteger {
+        ValueText.SetText(text(string(KismetMathLibrary.Round(val)) + Suffix))
+    } else {
+        let tenths = KismetMathLibrary.Round(val * 10.0)
+        let whole = tenths / 10
+        let frac = KismetMathLibrary.Abs_Int(tenths % 10)
+        ValueText.SetText(text(string(whole) + "." + string(frac) + Suffix))
+    }
+}
+
+private fn HandleSliderChanged(val: float) {
+    if SuppressEvent {
+        return
+    }
+    let snapped = val
+    if StepVal > 0.0 {
+        snapped = float(KismetMathLibrary.Round(val / StepVal)) * StepVal
+    }
+    snapped = KismetMathLibrary.FClamp(snapped, MinVal, MaxVal)
+    UpdateLabel(snapped)
+    Changed.broadcast(Key, snapped)
+}
+
+private fn HandleResetClicked() {
+    SetDisplayValue(DefaultVal)
+    Changed.broadcast(Key, DefaultVal)
+}
