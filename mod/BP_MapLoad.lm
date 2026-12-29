@@ -11,9 +11,15 @@ var SpeedApplied: bool = false
 var CarryApplied: bool = false
 var WorkApplied: bool = false
 var StatsAccum: float = 0.0
+var StatAgents: array<Prototype_Agent>
+var StatIndex: int = 0
 var SyncAccum: float = 0.0
+var KnownChops: set<Choppable>
 var LastChopCount: int = 0
-var LastTransportCount: int = 0
+var PendingChops: array<Choppable>
+var KnownLadders: set<Ladder>
+var KnownStairs: set<Stairs>
+var BuildingsChanged: bool = false
 var LastCampCount: int = 0
 var RockAccum: float = 0.0
 
@@ -62,7 +68,6 @@ on ReceiveBeginPlay {
     InitDefaultSettings()
     let api = ModAPI.GetModAPI()
     api.onLoadingFinished.bind(OnLoadingFinished)
-    api.onWhiskerSpawned.bind(OnWhiskerSpawned)
     api.onBuildingSpawned.bind(OnBuildingSpawned)
     api.onConstructionSpawned.bind(OnConstructionSpawned)
     api.onDayStart.bind(OnDayStart)
@@ -118,6 +123,7 @@ private fn OnLoadingFinished() {
     CaptureBaselines()
     LoadSavedSettings()
     ApplyAllSettings()
+    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
     MountUI()
     IsReady = true
     ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Direct stats ready. Speed=" + string(Settings["moveSpeed"]) + " carry=" + string(Settings["carryCap"]) + " work=" + string(Settings["workSpeed"]) + " penalty=" + string(Settings["debuffScale"]), true)
@@ -328,11 +334,8 @@ private fn CaptureBaselines() {
         OrigExtCropGrowth = float(Sys.m_terrain.ExternalCropGrowthModifier)
         LastCropGrowth = OrigExtCropGrowth
         OrigNutrientRecoveryYears = float(Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery)
-        CaptureWorldObjects()
         api.LogMessage("[WhiskerAllInOne] Terrain: yield=" + string(OrigTerrainCropYield) + " extGrowth=" + string(OrigExtCropGrowth) + " recoveryYrs=" + string(OrigNutrientRecoveryYears) + " farmCells=" + string(Sys.m_terrain.FarmCells.Length()) + " agents=" + string(Sys.m_worldMeta.Population.agents.Length()) + " camps=" + string(Sys.m_worldMeta.m_terraformCamps.Length()) + " dumps=" + string(Sys.m_worldMeta.m_stoneDumps.Length()) + " inds=" + string(Sys.m_worldMeta.industries_components.Length()), true)
     }
-
-    api.LogMessage("[WhiskerAllInOne] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
 }
 
 private fn CaptureChoppable(c: Choppable) {
@@ -341,60 +344,14 @@ private fn CaptureChoppable(c: Choppable) {
     }
     if !OrigChopTime.Contains(c) {
         OrigChopTime.Add(c, float(c.baseChopTime))
-        let cName = KismetSystemLibrary.GetPathName(c)
-        for oreName, oreTime in c.oreChopTimes {
-            OrigOreChopTimes.Add(cName + "|" + string(oreName), float(oreTime))
+        if c.oreChopTimes.Length() > 0 {
+            let cName = KismetSystemLibrary.GetPathName(c)
+            for oreName, oreTime in c.oreChopTimes {
+                OrigOreChopTimes.Add(cName + "|" + string(oreName), float(oreTime))
+            }
         }
         OrigChopYield.Add(c, c.nReturnedOnChop)
         OrigChopWear.Add(c, float(c.baseToolWear))
-    }
-}
-
-private fn CaptureWorldObjects() {
-    if !KismetSystemLibrary.IsValid(Sys) {
-        return
-    }
-    for c in Sys.m_worldMeta.harvestableComponents {
-        CaptureChoppable(c)
-    }
-    for c in Sys.m_worldMeta.mineHarvestables {
-        CaptureChoppable(c)
-    }
-    for s in Sys.m_worldMeta.slides_components {
-        if KismetSystemLibrary.IsValid(s) && !OrigSlideSpeed.Contains(s) {
-            OrigSlideSpeed.Add(s, float(s.m_maxSpeed))
-            OrigSlideAccel.Add(s, float(s.m_accel))
-        }
-    }
-    if KismetSystemLibrary.IsValid(Sys.m_elevatorSystem) {
-        for elev in Sys.m_elevatorSystem.m_elevatorShafts {
-            if KismetSystemLibrary.IsValid(elev) && !OrigElevSpeed.Contains(elev) {
-                OrigElevSpeed.Add(elev, float(elev.m_platformMaxSpeed))
-                OrigElevAccel.Add(elev, float(elev.m_platformAccel))
-            }
-        }
-    }
-    for l in Sys.m_worldMeta.ladders_components {
-        if KismetSystemLibrary.IsValid(l) && !OrigLadderSpeed.Contains(l) {
-            OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
-            OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
-        }
-    }
-    for l in Sys.m_worldMeta.ladders_components_ticking {
-        if KismetSystemLibrary.IsValid(l) && !OrigLadderSpeed.Contains(l) {
-            OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
-            OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
-        }
-    }
-    for st in Sys.m_worldMeta.stairs_components {
-        if KismetSystemLibrary.IsValid(st) && !OrigStairSpeed.Contains(st) {
-            OrigStairSpeed.Add(st, float(st.m_config.m_stairBaseSpeed))
-        }
-    }
-    for tc in Sys.m_worldMeta.m_terraformCells {
-        if KismetSystemLibrary.IsValid(tc) && tc.workTimePerCycle > 0.0 && !OrigTerraformWorkTime.Contains(tc) {
-            OrigTerraformWorkTime.Add(tc, float(tc.workTimePerCycle))
-        }
     }
 }
 
@@ -472,6 +429,31 @@ private fn ApplyAgentModifiers() {
     if !KismetSystemLibrary.IsValid(Sys) {
         return
     }
+    BeginStatPass()
+    ApplyAgentRange(StatAgents.Length())
+}
+
+// Immediate changes above still cover the whole population. Periodic refreshes
+// spread a single snapshot over a quarter second so no agent is skipped.
+private fn BeginStatPass() {
+    StatAgents = Sys.m_worldMeta.Population.agents.Values().Values
+    StatIndex = 0
+    StatsAccum = 0.0
+}
+
+private fn RefreshAgentStats(dt: float) {
+    if StatIndex >= StatAgents.Length() {
+        BeginStatPass()
+    }
+    StatsAccum += dt
+    let total = StatAgents.Length()
+    let stop = KismetMathLibrary.Min(total, KismetMathLibrary.FFloor(float(total) * StatsAccum * 4.0))
+    if stop > StatIndex {
+        ApplyAgentRange(stop)
+    }
+}
+
+private fn ApplyAgentRange(stop: int) {
     let move = Settings["moveSpeed"]
     let carry = Settings["carryCap"]
     let work = Settings["workSpeed"]
@@ -493,7 +475,8 @@ private fn ApplyAgentModifiers() {
             globalWork += ScaledBonus(bonus.productivityMod, penalty)
         }
     }
-    for _, ag in Sys.m_worldMeta.Population.agents {
+    for i in StatIndex..stop - 1 {
+        let ag = StatAgents[i]
         if KismetSystemLibrary.IsValid(ag) {
             let speedBonus = globalSpeed
             let carryBonus = globalCarry
@@ -519,6 +502,7 @@ private fn ApplyAgentModifiers() {
             }
         }
     }
+    StatIndex = stop
     SpeedApplied = setSpeed
     CarryApplied = setCarry
     WorkApplied = setWork
@@ -576,27 +560,59 @@ private fn ApplyOneChoppable(c: Choppable) {
     }
     c.baseChopTime = KismetMathLibrary.FMax(0.1, baseT / speedMult)
 
-    let cName = KismetSystemLibrary.GetPathName(c)
-    let scaledOres: map<name, float32> = {}
-    for oreName, oreTime in c.oreChopTimes {
-        let ok = cName + "|" + string(oreName)
-        let origOT = if OrigOreChopTimes.Contains(ok) { OrigOreChopTimes[ok] } else { float(oreTime) }
-        scaledOres.Add(oreName, KismetMathLibrary.FMax(0.1, origOT / oreMult))
+    if c.oreChopTimes.Length() > 0 {
+        let cName = KismetSystemLibrary.GetPathName(c)
+        let scaledOres: map<name, float32> = {}
+        for oreName, oreTime in c.oreChopTimes {
+            let ok = cName + "|" + string(oreName)
+            let origOT = if OrigOreChopTimes.Contains(ok) { OrigOreChopTimes[ok] } else { float(oreTime) }
+            scaledOres.Add(oreName, KismetMathLibrary.FMax(0.1, origOT / oreMult))
+        }
+        c.oreChopTimes = scaledOres
     }
-    c.oreChopTimes = scaledOres
     c.nReturnedOnChop = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(OrigChopYield[c]) * yieldMult))
     c.baseToolWear = OrigChopWear[c] * wearMult
 }
 
+// Apply a new slider value immediately. During normal play only newly
+// discovered targets need writes, even if a different target just disappeared.
 private fn ApplyChoppables() {
     if !KismetSystemLibrary.IsValid(Sys) {
         return
     }
-    for c in Sys.m_worldMeta.harvestableComponents {
+    PendingChops.Clear()
+    KnownChops = Sys.m_worldMeta.harvestableComponents.Union(Sys.m_worldMeta.mineHarvestables).Result
+    LastChopCount = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
+    for c in KnownChops {
         ApplyOneChoppable(c)
     }
-    for c in Sys.m_worldMeta.mineHarvestables {
-        ApplyOneChoppable(c)
+}
+
+private fn QueueNewChoppables() {
+    // Compare the two live sets directly. Idle checks need no merged copy.
+    let harvest = Sys.m_worldMeta.harvestableComponents.Difference(KnownChops).Result
+    let mines = Sys.m_worldMeta.mineHarvestables.Difference(KnownChops).Result
+    let total = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
+    if harvest.Length() > 0 || mines.Length() > 0 {
+        let added = harvest.Union(mines).Result
+        PendingChops.Append(added.ToArray().Result)
+    } else if total == LastChopCount {
+        return
+    }
+    LastChopCount = total
+    KnownChops = Sys.m_worldMeta.harvestableComponents.Union(Sys.m_worldMeta.mineHarvestables).Result
+}
+
+// A large mining designation can create thousands of targets in one frame.
+private fn ApplyPendingChops() {
+    let count = KismetMathLibrary.Min(32, PendingChops.Length())
+    for i in 1..count {
+        let last = PendingChops.Length() - 1
+        let c = PendingChops[last]
+        if Sys.m_worldMeta.harvestableComponents.Contains(c) || Sys.m_worldMeta.mineHarvestables.Contains(c) {
+            ApplyOneChoppable(c)
+        }
+        PendingChops.Remove(last)
     }
 }
 
@@ -766,7 +782,7 @@ private fn CollectClimbExits(mult: float) -> map<Prototype_Agent, Ladder> {
 
 private fn UpdateLadderClimbs() {
     let mult = Settings["transportSpeed"]
-    if mult <= 1.0 || (KismetSystemLibrary.IsValid(Sys.m_worldTime) && Sys.m_worldTime.m_paused) {
+    if mult <= 1.0 {
         return
     }
     if Sys.m_worldMeta.ladders_components_ticking.Length() == 0 && ClimbOffsets.Length() == 0 {
@@ -791,6 +807,10 @@ private fn UpdateLadderClimbs() {
 }
 
 private fn ApplyTransport() {
+    RefreshTransport(false)
+}
+
+private fn RefreshTransport(onlyNew: bool) {
     let tMult = Settings["transportSpeed"]
     if tMult <= 1.0 {
         ClearClimbOffsets()
@@ -820,7 +840,18 @@ private fn ApplyTransport() {
             }
         }
     }
-    for l in Sys.m_worldMeta.ladders_components {
+    // A ladder changing between idle and busy is still the same ladder.
+    let ladders = Sys.m_worldMeta.ladders_components.Union(Sys.m_worldMeta.ladders_components_ticking).Result
+    let stairs = Sys.m_worldMeta.stairs_components
+    let changedLadders = ladders
+    let changedStairs = stairs
+    if onlyNew {
+        changedLadders = ladders.Difference(KnownLadders).Result
+        changedStairs = stairs.Difference(KnownStairs).Result
+    }
+    KnownLadders = ladders
+    KnownStairs = stairs
+    for l in changedLadders {
         if KismetSystemLibrary.IsValid(l) {
             if !OrigLadderSpeed.Contains(l) {
                 OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
@@ -830,17 +861,7 @@ private fn ApplyTransport() {
             l.timeBetweenClimbers = OrigLadderCooldown[l] / tMult
         }
     }
-    for l in Sys.m_worldMeta.ladders_components_ticking {
-        if KismetSystemLibrary.IsValid(l) {
-            if !OrigLadderSpeed.Contains(l) {
-                OrigLadderSpeed.Add(l, float(l.ladderSpeedMult))
-                OrigLadderCooldown.Add(l, float(l.timeBetweenClimbers))
-            }
-            l.ladderSpeedMult = OrigLadderSpeed[l] * tMult
-            l.timeBetweenClimbers = OrigLadderCooldown[l] / tMult
-        }
-    }
-    for st in Sys.m_worldMeta.stairs_components {
+    for st in changedStairs {
         if KismetSystemLibrary.IsValid(st) {
             if !OrigStairSpeed.Contains(st) {
                 OrigStairSpeed.Add(st, float(st.m_config.m_stairBaseSpeed))
@@ -850,53 +871,38 @@ private fn ApplyTransport() {
     }
 }
 
-private fn OnWhiskerSpawned(whisker: Actor) {
-    if !IsReady {
-        return
-    }
-    // Spawn events can arrive before the agent is in the population map.
-    StatsAccum = 0.25
-}
-
+// Placement events often arrive in batches. The next sync will see the
+// registered components. Recipe and research tables do not depend on spawns.
 private fn OnBuildingSpawned(building: Actor) {
-    if !IsReady {
-        return
-    }
-    CaptureWorldObjects()
-    ApplyChoppables()
-    ApplyEarthworks()
-    ApplyIndustryAndResearch()
-    ApplyTransport()
+    BuildingsChanged = true
 }
 
 private fn OnConstructionSpawned(actor: Actor) {
-    if !IsReady {
-        return
-    }
-    CaptureWorldObjects()
-    ApplyChoppables()
-    ApplyEarthworks()
+    BuildingsChanged = true
 }
 
 private fn OnDayStart(day: int) {
     if !IsReady {
         return
     }
-    CaptureWorldObjects()
-    ApplyAllSettings()
+    ApplyCropsAndSoil()
+    ApplyIndustryAndResearch()
+    ApplyEducation()
+    BuildingsChanged = true
 }
 
 on ReceiveTick(dt: float) {
     if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
         return
     }
-    UpdateLadderClimbs()
-    StatsAccum += dt
-    if StatsAccum >= 0.25 {
-        StatsAccum = 0.0
-        if SpeedApplied || CarryApplied || WorkApplied {
-            ApplyAgentModifiers()
+    if KismetSystemLibrary.IsValid(Sys.m_worldTime) {
+        if Sys.m_worldTime.m_paused {
+            return
         }
+    }
+    UpdateLadderClimbs()
+    if SpeedApplied || CarryApplied || WorkApplied {
+        RefreshAgentStats(dt)
     }
 
     SyncAccum += dt
@@ -905,23 +911,13 @@ on ReceiveTick(dt: float) {
         if Settings["cropGrowth"] != 1.0 {
             ApplyFarmTerrain()
         }
-        let chopTotal = Sys.m_worldMeta.harvestableComponents.Length() + Sys.m_worldMeta.mineHarvestables.Length()
-        if chopTotal != LastChopCount {
-            LastChopCount = chopTotal
-            CaptureWorldObjects()
-            ApplyChoppables()
-        }
-        let transTotal = Sys.m_worldMeta.ladders_components.Length() + Sys.m_worldMeta.ladders_components_ticking.Length() + Sys.m_worldMeta.stairs_components.Length() + Sys.m_worldMeta.slides_components.Length()
-        if KismetSystemLibrary.IsValid(Sys.m_elevatorSystem) {
-            transTotal += Sys.m_elevatorSystem.m_elevatorShafts.Length()
-        }
-        if transTotal != LastTransportCount {
-            LastTransportCount = transTotal
-            CaptureWorldObjects()
-            ApplyTransport()
+        QueueNewChoppables()
+        if Settings["transportSpeed"] != 1.0 {
+            RefreshTransport(true)
         }
         let campTotal = Sys.m_worldMeta.m_terraformCells.Length()
-        if campTotal != LastCampCount {
+        if BuildingsChanged || campTotal != LastCampCount {
+            BuildingsChanged = false
             LastCampCount = campTotal
             ApplyEarthworks()
         } else {
@@ -932,6 +928,9 @@ on ReceiveTick(dt: float) {
         }
     }
 
+    if PendingChops.Length() > 0 {
+        ApplyPendingChops()
+    }
     ApplyRockClearing(dt)
 }
 
@@ -950,8 +949,18 @@ private fn ApplyRockClearing(dt: float) {
     }
     RockAccum = 0.0
 
-    let cells = Sys.m_terrain.FarmCells
     let fields = Sys.m_terrain.FarmFields
+    let clearing = false
+    for field in fields {
+        if int(field.RemovingRocksActive) != 0 {
+            clearing = true
+            break
+        }
+    }
+    if !clearing {
+        return
+    }
+    let cells = Sys.m_terrain.FarmCells
     for fc in cells {
         let fIdx = fc.FieldIndex
         if fIdx >= 0 && fIdx < fields.Length() && int(fields[fIdx].RemovingRocksActive) != 0 {

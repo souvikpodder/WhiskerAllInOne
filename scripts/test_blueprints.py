@@ -308,3 +308,86 @@ for expected in (5, 4):
     run("ApplyRockClearing", args=(0.5,))
     close(get(cells[0], "Rocks"), expected)
 u.log("WWTEST crop, soil and rock clearing passed")
+
+# A replacement with no count change still needs scaling. Existing components
+# keep their live values across construction bursts and changes in ladder use.
+run("InitDefaultSettings")
+settings["stoneMineSpeed"] = 5.0
+targets = get(world, "mineHarvestables")
+kind = u.load_class(None, "/Script/ProjectArco.Choppable")
+
+
+def stone_target():
+    item = u.new_object(kind)
+    put(item, "bMineable", True)
+    put(item, "ResourceType", "stone")
+    put(item, "baseChopTime", 5.0)
+    return item
+
+
+old = stone_target()
+untouched = stone_target()
+targets.add(untouched)
+targets.add(old)
+run("ApplyChoppables")
+close(get(old, "baseChopTime"), 1)
+targets.discard(old)
+new = stone_target()
+targets.add(new)
+put(untouched, "baseChopTime", 3.25)
+library.call_method("SetBoolPropertyByName", args=(mod, "IsReady", True))
+for _ in range(3):
+    run("OnConstructionSpawned", args=(agent,))
+    run("OnBuildingSpawned", args=(agent,))
+get(world, "ladders_components_ticking").discard(ladder)
+run("ReceiveTick", args=(1.0,))
+close(get(new, "baseChopTime"), 1)
+close(get(untouched, "baseChopTime"), 3.25)
+assert not get(mod, "BuildingsChanged")
+assert len(get(mod, "PendingChops")) == 0
+group = [stone_target() for _ in range(65)]
+for item in group:
+    targets.add(item)
+run("ReceiveTick", args=(1.0,))
+assert len(get(mod, "PendingChops")) == 33
+assert sum(get(item, "baseChopTime") == 1 for item in group) == 32
+run("ReceiveTick", args=(0.016,))
+assert len(get(mod, "PendingChops")) == 1
+settings["stoneMineSpeed"] = 1.0
+run("ApplyChoppables")
+assert len(get(mod, "PendingChops")) == 0
+for item in group:
+    close(get(item, "baseChopTime"), 5)
+u.log("WWTEST mining replacements, batch limit, placement and reset passed")
+
+settings["transportSpeed"] = 4.0
+run("ApplyTransport")
+extra = u.new_object(u.load_class(None, "/Script/ProjectArco.Ladder"))
+put(extra, "timeBetweenClimbers", 2.0)
+get(world, "ladders_components_ticking").add(extra)
+run("RefreshTransport", args=(True,))
+close(get(extra, "timeBetweenClimbers"), 0.5)
+put(extra, "timeBetweenClimbers", 0.75)
+get(world, "ladders_components").add(extra)
+get(world, "ladders_components_ticking").discard(extra)
+run("RefreshTransport", args=(True,))
+close(get(extra, "timeBetweenClimbers"), 0.75)
+settings["transportSpeed"] = 1.0
+run("ApplyTransport")
+close(get(extra, "timeBetweenClimbers"), 2.0)
+u.log("WWTEST new and idle ladder discovery passed")
+
+for i in range(2, 9):
+    agents[i] = agent
+settings["moveSpeed"] = 2.0
+run("ApplyAgentModifiers")
+close(get(state, "derived_speedPercent"), 180)
+for expected in (2, 4, 6, 8):
+    put(state, "derived_speedPercent", 100)
+    run("RefreshAgentStats", args=(0.0625,))
+    close(get(state, "derived_speedPercent"), 180)
+    assert get(mod, "StatIndex") == expected
+settings["moveSpeed"] = 1.0
+run("ApplyAgentModifiers")
+close(get(state, "derived_speedPercent"), 90)
+u.log("WWTEST scheduled population updates and immediate reset passed")

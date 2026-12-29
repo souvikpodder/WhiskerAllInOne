@@ -8,7 +8,7 @@ Use the mouse for the panel controls. Gameplay shortcuts stay active while the p
 
 Movement, carry capacity, and productivity use each whisker's current characteristics and active global and personal bonuses. The debuff slider scales negative bonuses before applying the multipliers. For example, a whisker with 3 base carry slots and a +1 bonus can carry 8 items at 2×.
 
-The mod updates the live values on slider changes, after arrivals, and every 0.25 seconds while a whisker adjustment is active. Each update starts from the underlying stats so boosts do not compound. Resetting a stat restores the current unscaled value and stops controlling it. No world effect is spawned. The startup definitions and one-time cleanup on load support saves from earlier versions.
+Slider changes take effect immediately. While a whisker adjustment is active, the mod refreshes the population in batches over roughly 0.25 seconds. New arrivals join the next pass. Each update starts from the underlying stats so boosts do not compound. Resetting a stat restores the current unscaled value and stops controlling it. No world effect is spawned. The startup definitions and one-time cleanup on load support saves from earlier versions.
 
 ## Controls
 
@@ -32,6 +32,10 @@ Above 1×, **Ladder, Stair & Transport** speeds up both ascent and descent. At 0
 
 Patch 35 advances climbers at a fixed rate. The mod measures each active whisker's vertical progress, adjusts its animation and asks the game to finish the climb at the selected fraction of the normal distance. Each accelerated landing uses the same tile center and destination height as a normal climb. Waiting and passing whiskers stay under the game's control. The first successful exit or declined request is recorded in `modlog.txt` for each colony session.
 
+## Performance
+
+The mod checks for new harvesting and transport components once a second. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets are processed up to 32 per frame. Changing a harvesting slider still updates all targets immediately.
+
 ## Build and test
 
 This version targets **Whiskerwood 0.7.216.0**. It requires the [Whiskerwood modkit](https://github.com/Whiskerwood-Modding/Whiskerwood-Project), its custom Unreal Engine 5.8, and Python 3.10+ on PATH. The modkit must contain the patch 35 schema in its checkout or have commit `f194eff` available in local Git history. Configure the modkit's `GameInstallDirectory.txt` first.
@@ -49,3 +53,10 @@ The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win
 Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes eight fields and the single-agent ladder exit function in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
 The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. Ladder tests check exit timing in both directions, queued whiskers and animation cleanup. The modkit has no native colony simulation. Before publishing, compare a single climb at 1× and 21× in the game, check that the whisker continues its job, and verify the HUD, day changes, new arrivals, education, research costs and save/reload.
+
+For repeatable timings, run the following from the repository after building. The benchmark uses synthetic editor objects for 96 population entries, 2,876 targets, 440 ladders and 111 stairs. It times Blueprint calls with a simulated 60 Hz interval. It excludes rendering, native pathfinding and actual ladder exits. Look for `WWPERF` in the editor log.
+
+```powershell
+$project = 'D:\Whiskerwood-Project\Intermediate\WhiskerAllInOne\Whiskerwood.uproject'
+& 'D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' $project -run=PythonScript "-script=$PWD\scripts\benchmark_blueprints.py" -nullrhi -unattended -nop4 -nosplash -notraceserver
+```
