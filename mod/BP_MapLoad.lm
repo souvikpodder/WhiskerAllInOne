@@ -140,10 +140,18 @@ private fn MountUI() {
 }
 
 private fn TogglePanel() {
+    SetPanelOpen(!IsPanelOpen)
+}
+
+private fn ClosePanel() {
+    SetPanelOpen(false)
+}
+
+private fn SetPanelOpen(open: bool) {
     if !KismetSystemLibrary.IsValid(ConfigPanel) {
         return
     }
-    IsPanelOpen = !IsPanelOpen
+    IsPanelOpen = open
     if IsPanelOpen {
         ConfigPanel.SyncValues(Settings)
         ConfigPanel.SetVisibility(ESlateVisibility.SelfHitTestInvisible)
@@ -153,16 +161,8 @@ private fn TogglePanel() {
     if KismetSystemLibrary.IsValid(HudToggle) {
         HudToggle.SetActiveState(IsPanelOpen)
     }
-}
-
-private fn ClosePanel() {
-    IsPanelOpen = false
-    if KismetSystemLibrary.IsValid(ConfigPanel) {
-        ConfigPanel.SetVisibility(ESlateVisibility.Collapsed)
-    }
-    if KismetSystemLibrary.IsValid(HudToggle) {
-        HudToggle.SetActiveState(false)
-    }
+    // Leave Space and other gameplay shortcuts with the player's current bindings.
+    WidgetBlueprintLibrary.SetFocusToGameViewport()
 }
 
 private fn LoadSavedSettings() {

@@ -26,6 +26,24 @@ def close(actual, expected):
     assert math.isclose(actual, expected, abs_tol=0.001), (actual, expected)
 
 
+# Slate treats Space as a click on the focused button. Check the compiled
+# templates, including the shared row used by every slider and reset button.
+for widget, controls in {
+    "WBP_HudToggle": ("ToggleButton",),
+    "WBP_ConfigPanel": ("CloseButton", "ResetButton", "ResetWhiskersBtn",
+                        "ResetCropsBtn", "ResetMiningBtn", "ResetIndBtn", "RowsScroll"),
+    "WBP_MultiplierRow": ("ValueSlider", "RowResetBtn"),
+}.items():
+    path = f"/Game/Mods/WhiskerAllInOne/{widget}.{widget}_C"
+    assert not get(cdo(path), "bIsFocusable"), widget
+    for name in controls:
+        control = u.find_object(None, f"{path}:WidgetTree.{name}")
+        assert control, (widget, name)
+        prop = "bIsFocusable" if isinstance(control, u.ScrollBox) else "IsFocusable"
+        assert not get(control, prop), (widget, name)
+u.log("WWTEST Tweaks keyboard focus passed")
+
+
 mod = cdo("/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C")
 systems = cdo("ArcoSystems")
 agent = cdo("Prototype_Agent")

@@ -2,6 +2,8 @@
 
 Open **Tweaks [F8]** or press **F8** in a colony to adjust 20 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
+Use the mouse for the panel controls. Gameplay shortcuts stay active while the panel is open and after it closes, including **Space** to pause or resume with the default bindings.
+
 ## Whiskers
 
 Movement, carry capacity, and productivity use each whisker's current characteristics and active global and personal bonuses. The debuff slider scales negative bonuses before applying the multipliers. For example, a whisker with 3 base carry slots and a +1 bonus can carry 8 items at 2×.
