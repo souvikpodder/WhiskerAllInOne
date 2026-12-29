@@ -46,6 +46,10 @@ var OrigElevSpeed: map<Elevator, float>
 var OrigElevAccel: map<Elevator, float>
 var OrigLadderSpeed: map<Ladder, float>
 var OrigLadderCooldown: map<Ladder, float>
+// Original and last displayed Z offset for each accelerated climber.
+var ClimbOffsets: map<Prototype_Agent, Vector2D>
+var LoggedClimbExit: bool = false
+var LoggedClimbFailure: bool = false
 var OrigStairSpeed: map<Stairs, float>
 var OrigTerraformWorkTime: map<TerraformCell, float>
 var OrigStorage: map<TerraformCamp, int>
@@ -711,11 +715,86 @@ private fn ApplyEducation() {
     }
 }
 
+private fn ClearClimbOffsets() {
+    for ag, offset in ClimbOffsets {
+        if KismetSystemLibrary.IsValid(ag) {
+            let current = ag.m_state.animationPositionOffset
+            if KismetMathLibrary.Abs(current.Z - offset.Y) < 0.001 {
+                ag.m_state.animationPositionOffset = Vector(X: current.X, Y: current.Y, Z: offset.X)
+            }
+        }
+    }
+    ClimbOffsets.Clear()
+}
+
+// Patch 35 advances a private climb position at a fixed speed. Use the
+// simulated distance so a pause or a change in game speed needs no timer.
+private fn CollectClimbExits(mult: float) -> map<Prototype_Agent, Ladder> {
+    let exits: map<Prototype_Agent, Ladder> = {}
+    ClearClimbOffsets()
+    if mult <= 1.0 {
+        return exits
+    }
+    for ladder in Sys.m_worldMeta.ladders_components_ticking {
+        if KismetSystemLibrary.IsValid(ladder) {
+            let start = ladder.m_data.groundPos.Z
+            for climb in ladder.m_data.m_climbingAgents {
+                let ag = climb.Agent
+                if KismetSystemLibrary.IsValid(ag) {
+                    let direction = if climb.wantGoDown { -1.0 } else { 1.0 }
+                    let height = (climb.destination.Z - start) * direction
+                    let covered = (ag.m_state.position.Z - start) * direction
+                    if covered > 0.0 && covered < height {
+                        if covered * mult >= height {
+                            exits.Add(ag, ladder)
+                        } else {
+                            let offset = ag.m_state.animationPositionOffset
+                            let z = offset.Z + direction * covered * (mult - 1.0)
+                            ClimbOffsets.Add(ag, Vector2D(X: offset.Z, Y: z))
+                            ag.m_state.animationPositionOffset = Vector(X: offset.X, Y: offset.Y, Z: z)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return exits
+}
+
+private fn UpdateLadderClimbs() {
+    let mult = Settings["transportSpeed"]
+    if mult <= 1.0 || (KismetSystemLibrary.IsValid(Sys.m_worldTime) && Sys.m_worldTime.m_paused) {
+        return
+    }
+    if Sys.m_worldMeta.ladders_components_ticking.Length() == 0 && ClimbOffsets.Length() == 0 {
+        return
+    }
+    // Releasing can remove both a climber and the ladder from the tick set.
+    // Finish reading both collections before invoking any native exits.
+    let exits = CollectClimbExits(mult)
+    for ag, ladder in exits {
+        if KismetSystemLibrary.IsValid(ag) && KismetSystemLibrary.IsValid(ladder) {
+            let released = cast(ladder, AgentTraversable).ForceReleaseAgent(ag)
+            if released && !LoggedClimbExit {
+                LoggedClimbExit = true
+                ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Ladder exit completed at " + string(mult) + "x.", true)
+            }
+            if !released && !LoggedClimbFailure {
+                LoggedClimbFailure = true
+                ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Ladder exit declined by game.", true)
+            }
+        }
+    }
+}
+
 private fn ApplyTransport() {
+    let tMult = Settings["transportSpeed"]
+    if tMult <= 1.0 {
+        ClearClimbOffsets()
+    }
     if !KismetSystemLibrary.IsValid(Sys) {
         return
     }
-    let tMult = Settings["transportSpeed"]
     for s in Sys.m_worldMeta.slides_components {
         if KismetSystemLibrary.IsValid(s) {
             if !OrigSlideSpeed.Contains(s) {
@@ -808,6 +887,7 @@ on ReceiveTick(dt: float) {
     if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
         return
     }
+    UpdateLadderClimbs()
     StatsAccum += dt
     if StatsAccum >= 0.25 {
         StatsAccum = 0.0
@@ -896,6 +976,7 @@ private fn RestoreAll() {
         return
     }
     IsReady = false
+    ClearClimbOffsets()
     InitDefaultSettings()
     ApplyAgentModifiers()
     if KismetSystemLibrary.IsValid(Sys) {

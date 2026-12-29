@@ -24,6 +24,12 @@ Multipliers default to 1×. **Auto** leaves storage under the game's control or 
 
 The wood slider affects wild trees. Planted wood uses the crop controls. Ore & Stone Drop Yield covers all mined blocks. Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs.
 
+### Mining ladders
+
+Above 1×, **Ladder, Stair & Transport** speeds up both ascent and descent. At 0.5×, the delay between entries doubles and climbing stays at normal speed.
+
+Patch 35 advances climbers at a fixed rate. The mod measures each active whisker's vertical progress, adjusts its animation and asks the game to finish the climb at the selected fraction of the normal distance. The game handles the landing and the next path segment. Waiting and passing whiskers stay under the game's control. The first successful exit or declined request is recorded in `modlog.txt` for each colony session.
+
 ## Build and test
 
 This version targets **Whiskerwood 0.7.216.0**. It requires the [Whiskerwood modkit](https://github.com/Whiskerwood-Modding/Whiskerwood-Project), its custom Unreal Engine 5.8, and Python 3.10+ on PATH. The modkit must contain the patch 35 schema in its checkout or have commit `f194eff` available in local Git history. Configure the modkit's `GameInstallDirectory.txt` first.
@@ -38,6 +44,6 @@ Run from this repository in PowerShell.
 
 The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`. Override them with `-ProjectDir` and `-UECmd`.
 
-Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes six specific fields in a private copy of the editor schema so Loom can compile direct writes. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
+Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes seven fields and the single-agent ladder exit function in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
-The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. The modkit has no native colony simulation. Check the HUD, day changes, new arrivals, education, research costs, and save/reload in the game before publishing.
+The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. Ladder tests check exit timing in both directions, queued whiskers and animation cleanup. The modkit has no native colony simulation. Before publishing, compare a single climb at 1× and 21× in the game, check that the whisker continues its job, and verify the HUD, day changes, new arrivals, education, research costs and save/reload.

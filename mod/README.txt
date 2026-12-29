@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.0
+Whisker All-In-One Tweaks v1.1.1
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -38,6 +38,9 @@ Sliders:
 - Tool Wear Rate: 0.0x - 2.0x (default 1.0x), for harvesting and industry
 
 Per-row Rst, per-category Reset, and global Reset All buttons are included.
+
+Above 1x, transport speeds up both climbing and descending mining ladders.
+At 0.5x, whiskers wait longer between entries and climb at normal speed.
 
 If Groundworks+ manages stone storage, leave this mod's storage slider on Auto.
 

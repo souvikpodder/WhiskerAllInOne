@@ -174,6 +174,63 @@ close(get(recipe, "baseRecipeTime"), 144)
 close(get(industry, "m_baseToolWear"), 0.02)
 u.log("WWTEST transport and reset passed")
 
+# The editor has no native ladder movement. Feed simulated positions into the
+# compiled tick's collection step and check exactly which exits it requests.
+ladder_data = get(ladder, "m_data")
+
+
+def set_climb(down=False):
+    target = 50 if down else 150
+    ladder_data.import_text(
+        f'(groundPos=(Z=100),m_climbingAgents=((Agent="{agent.get_path_name()}",'
+        f'destination=(Z={target}),wantGoDown={down})))')
+    assert get(get(ladder_data, "m_climbingAgents")[0], "Agent") == agent
+
+
+def check_climb(z, mult, should_exit, display_offset):
+    put(state, "position", u.Vector(10, 20, z))
+    exits = run("CollectClimbExits", args=(mult,))
+    assert len(exits) == int(should_exit), (z, mult, exits)
+    if should_exit:
+        assert exits[agent] == ladder
+    close(get(state, "position").z, z)
+    offset = get(state, "animationPositionOffset")
+    close(offset.x, 3)
+    close(offset.y, 4)
+    close(offset.z, display_offset)
+
+
+set_climb()
+put(state, "animationPositionOffset", u.Vector(3, 4, 5))
+check_climb(100, 21, False, 5)
+for _ in range(2):
+    check_climb(102.3, 21, False, 51)
+check_climb(102.4, 21, True, 5)
+check_climb(112.4, 4, False, 42.2)
+check_climb(112.5, 4, True, 5)
+check_climb(149, 1, False, 5)
+check_climb(149, 0.5, False, 5)
+set_climb(down=True)
+check_climb(102, 21, False, 5)
+check_climb(97.7, 21, False, -41)
+check_climb(97.6, 21, True, 5)
+check_climb(98, 21, False, -35)
+run("ApplyTransport")
+close(get(state, "animationPositionOffset").z, 5)
+check_climb(98, 21, False, -35)
+ladder_data.import_text(
+    f'(m_climbingAgents=(),m_waitingAgents=((Agent="{agent.get_path_name()}",'
+    'destination=(Z=50),wantGoDown=True)))')
+assert get(get(ladder_data, "m_waitingAgents")[0], "Agent") == agent
+check_climb(97, 21, False, 5)
+assert not len(get(mod, "ClimbOffsets"))
+set_climb()
+check_climb(101, 4, False, 8)
+# Don't restore a stale offset if the game has already taken over animation.
+put(state, "animationPositionOffset", u.Vector(3, 4, 9))
+check_climb(101, 1, False, 9)
+u.log("WWTEST ladder ascent, descent, 21x threshold and cleanup passed")
+
 # The field simulation normally performs these rock reductions between polls.
 terrain = get(systems, "m_terrain")
 terrain.import_text("(FarmCells=((CellIndex=0,FieldIndex=0)),"

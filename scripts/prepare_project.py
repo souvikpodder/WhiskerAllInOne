@@ -12,8 +12,8 @@ PATCH_35 = "f194eff303084911bcc81bc0c9f78fb9823278cc"
 SCHEMA = "Content/DynamicClasses/Whiskerwood-0.7.216.0.jmap.gz"
 MOD = "WhiskerAllInOne"
 
-# Suzie creates editor stubs from the jmap. Only these individual Blueprint pins
-# need to be writable. Never change layout, serialization, or the game files.
+# Suzie creates editor stubs from the jmap. Expose only the pins used by the
+# mod without changing layout, serialization, or the game files.
 PINS = {
     "AgentState": {
         "derived_speedPercent": "FloatProperty",
@@ -37,6 +37,25 @@ def expose_pins(objects):
                 raise ValueError(f"Unexpected modkit field {owner}.{name}")
             flags.remove("CPF_BlueprintReadOnly")
             prop["flags"] = " | ".join(flags)
+
+    # Ladder ticking uses a private position. Keep that simulation intact and
+    # use the game's own single-agent exit when the shorter climb is complete.
+    interface = "/Script/ProjectArco.AgentTraversable"
+    ladder = objects["/Script/ProjectArco.Ladder"]
+    release = objects[interface + ":ForceReleaseAgent"]
+    agent, result = release["properties"]
+    if (not any(i["class"] == interface for i in ladder["interfaces"])
+            or release["function_flags"] != "FUNC_Native | FUNC_Public"
+            or agent.get("property_class") != "/Script/ProjectArco.Prototype_Agent"
+            or result["type"] != "BoolProperty" or "CPF_ReturnParm" not in result["flags"]):
+        raise ValueError("Unexpected ladder release interface")
+    release["function_flags"] += " | FUNC_BlueprintCallable"
+
+    state = objects["/Script/ProjectArco.AgentState"]
+    offset, = (p for p in state["properties"] if p["name"] == "animationPositionOffset")
+    if offset.get("struct") != "/Script/CoreUObject.Vector" or offset["size"] != 24:
+        raise ValueError("Unexpected whisker animation offset")
+    offset["flags"] = offset["flags"].replace(" | CPF_BlueprintReadOnly", "")
 
 
 def patch35_file(project, name):
