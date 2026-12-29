@@ -1,5 +1,7 @@
 blueprint BP_Startup : Actor at /Game/Mods/WhiskerAllInOne/BP_Startup
 
+// Keep neutral definitions so older colonies can load and retire their saved
+// keys. No effect is spawned and no policy is activated by this version.
 on ReceiveBeginPlay {
     let api = ModAPI.GetModAPI()
 
@@ -18,7 +20,7 @@ on ReceiveBeginPlay {
     api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "Category", "None")
     api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "expires", "False")
     api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "canStack", "False")
-    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "hiddenMod", "False")
+    api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "hiddenMod", "True")
     let okModSpd = api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "speedMod", "0")
     api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "carryMod", "0")
     api.WriteDataTableValue("AgentModifiers", "mod.whiskerallinone.global", "productivityMod", "0")
@@ -26,7 +28,7 @@ on ReceiveBeginPlay {
     let okAddWe = api.AddDataTableRow("WorldEffects", "worldeffect.whiskerallinone")
     api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "Name", "mod.whiskerallinone.title")
     api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "Description", "worldeffect.whiskerallinone.desc")
-    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "nDays", "9999")
+    api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "nDays", "1")
     api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "EffectType", "Standard")
     api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "associatedModifier", "mod.whiskerallinone.global")
     api.WriteDataTableValue("WorldEffects", "worldeffect.whiskerallinone", "informExpired", "False")
@@ -42,7 +44,7 @@ on ReceiveBeginPlay {
         api.WriteDataTableValue("Policies", "policy.whiskerallinone", "baseCost", "0")
         api.WriteDataTableValue("Policies", "policy.whiskerallinone", "popCostMultiplier", "0")
         api.WriteDataTableValue("Policies", "policy.whiskerallinone", "RequiredUnlock", "None")
-        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "policyGroup", "policygroup_whiskers")
+        api.WriteDataTableValue("Policies", "policy.whiskerallinone", "policyGroup", "DISABLED_policygroup_whiskers")
         api.WriteDataTableValue("Policies", "policy.whiskerallinone", "costUnit", "")
         api.WriteDataTableValue("Policies", "policy.whiskerallinone", "unlockCost", "0")
     }

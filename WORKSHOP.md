@@ -37,14 +37,14 @@ Toggle the panel anytime with [b]F8[/b] or the [b]Tweaks [F8][/b] button in the 
 [*][b]Per-row Rst[/b], [b]per-category Reset[/b], and global [b]Reset All[/b] buttons.
 [*][b]Whiskers:[/b] Movement Speed, Carry Bonus Multiplier, Work Productivity, Debuff Penalty Scale (`0.0x - 2.0x`).
 [*][b]Crops & Farming:[/b] Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed.
-[*][b]Forestry, Mining & Earthworks:[/b] Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, separate [b]Wood Drop Yield[/b] and [b]Ore & Stone Drop Yield[/b], Earthworks Fill Speed.
+[*][b]Forestry, Mining & Earthworks:[/b] Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, separate [b]Wood Drop Yield[/b] and [b]Ore & Stone Drop Yield[/b], Earthworks Fill Speed, Earthworks Stone Storage.
 [*][b]Industry, Research & Transport:[/b] Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, [b]Ladder, Stair & Transport[/b] (speeds up mining shaft ladders, stairs, slides, and elevators), Tool Wear Rate (`0.0x - 2.0x`).
 [/list]
 
 [h2]Compatibility Notes[/h2]
 [list]
-[*]Safe to adjust live at any time; settings apply to both existing and newly built/spawned whiskers, trees, mines, ladders, and buildings.
-[*]If you also run mods such as [i]Groundworks+[/i] for Earthworks Stone Storage, leave overlapping speed sliders in the other mod at 1x to avoid double-scaling.
+[*]Change settings during play. Whisker stats update directly without a recurring world-effect badge.
+[*]If [i]Groundworks+[/i] controls Earthworks storage, leave this mod's storage slider on Auto. Keep overlapping speeds at 1x in one mod.
 [/list]
 
 Created using the Whiskerwood modkit: https://github.com/Whiskerwood-Modding/Whiskerwood-Project

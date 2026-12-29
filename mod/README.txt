@@ -1,9 +1,10 @@
-Whisker All-In-One Tweaks v1.0.0
+Whisker All-In-One Tweaks v1.1.0
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
 - Small HUD toggle button ("Tweaks [F8]") in the top-left corner and F8 hotkey
 - Draggable floating configuration menu styled to match Whiskerwood
+- Direct whisker stat changes without the repeated world-effect notification
 - Live multipliers saved per colony (ModAPI WriteModSaveData) and cleanly restored on map exit
 
 Sliders:
@@ -26,15 +27,19 @@ Sliders:
 - Wood Drop Yield: 0.5x - 21.0x (default 1.0x)
 - Ore & Stone Drop Yield: 0.5x - 21.0x (default 1.0x)
 - Earthworks Fill Speed: 0.5x - 21.0x (default 1.0x)
+- Earthworks Stone Storage: 13 - 233 (21 selects Auto to restore each camp's original capacity)
+  Reducing capacity protects stored stone and incoming deliveries.
 
 [INDUSTRY, RESEARCH & TRANSPORT]
 - Industry / Crafting Speed: 0.5x - 21.0x (default 1.0x)
 - Research Speed / Cost: 0.5x - 21.0x (default 1.0x)
 - Education / Guild Speed: 0.5x - 21.0x (default 1.0x)
 - Ladder, Stair & Transport: 0.5x - 21.0x (default 1.0x) - mining ladders, stairs, slides, elevators
-- Tool Wear Rate: 0.0x - 2.0x (default 1.0x)
+- Tool Wear Rate: 0.0x - 2.0x (default 1.0x), for harvesting and industry
 
 Per-row Rst, per-category Reset, and global Reset All buttons are included.
+
+If Groundworks+ manages stone storage, leave this mod's storage slider on Auto.
 
 Built with the Whiskerwood modkit:
 https://github.com/Whiskerwood-Modding/Whiskerwood-Project

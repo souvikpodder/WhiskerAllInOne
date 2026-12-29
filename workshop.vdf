@@ -6,6 +6,6 @@
 	"previewfile"		"D:\\Whiskerwood-Project\\My-mods\\WhiskerAllInOne\\assets\\preview.png"
 	"visibility"		"2"
 	"title"		"Whisker All-In-One Tweaks"
-	"description"		"Floating in-game-styled live configuration menu (F8 or top-left Tweaks button) for whisker speed, carry capacity, productivity, debuffs, crops & soil, tree cutting, stone/ore mining, separate wood and ore/stone drop yields, farm rocks, earthworks fill speed, industry, research, education, mining shaft ladders/stairs/slides/elevators, and tool wear."
-	"changenote"		"v1.0.0 - Initial release"
+	"description"		"Floating in-game-styled live configuration menu (F8 or top-left Tweaks button) for whisker speed, carry capacity, productivity, debuffs, crops & soil, tree cutting, stone/ore mining, separate wood and ore/stone drop yields, farm rocks, earthworks fill speed and storage, industry, research, education, mining shaft ladders/stairs/slides/elevators, and tool wear."
+	"changenote"		"v1.1.0 - Direct whisker stats, Earthworks storage, and live industry settings"
 }

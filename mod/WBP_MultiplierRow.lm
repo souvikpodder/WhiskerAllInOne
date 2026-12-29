@@ -55,7 +55,9 @@ fn SetDisplayValue(val: float) {
 }
 
 private fn UpdateLabel(val: float) {
-    if IsInteger {
+    if Key == "earthworksStorage" && val == DefaultVal {
+        ValueText.SetText(text("Auto"))
+    } else if IsInteger {
         ValueText.SetText(text(string(KismetMathLibrary.Round(val)) + Suffix))
     } else {
         let tenths = KismetMathLibrary.Round(val * 10.0)

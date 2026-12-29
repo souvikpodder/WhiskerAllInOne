@@ -68,7 +68,8 @@ widget Frame: Border(Background: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedB
                 widget RowOreMine: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
                 widget RowWoodYield: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
                 widget RowOreYield: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
-                widget RowEarthSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 10, Right: 8))
+                widget RowEarthSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowEarthStorage: WBP_MultiplierRow slot(Padding: Margin(Bottom: 10, Right: 8))
 
                 widget DivIndSize: SizeBox(bOverride_HeightOverride: true, HeightOverride: 2.0) slot(Padding: Margin(Bottom: 8)) {
                     widget DivInd: Border(BrushColor: "#6e563899")
@@ -113,6 +114,7 @@ on Construct {
     RegisterRow("woodYield", RowWoodYield, "Wood Drop Yield", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("oreYield", RowOreYield, "Ore & Stone Drop Yield", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("earthworksSpeed", RowEarthSpeed, "Earthworks Fill Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("earthworksStorage", RowEarthStorage, "Earthworks Stone Storage", 13.0, 233.0, 1.0, 21.0, 21.0, true, "")
 
     RegisterRow("industrySpeed", RowIndustrySpeed, "Industry / Crafting Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("researchSpeed", RowResearchSpeed, "Research Speed / Cost", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")

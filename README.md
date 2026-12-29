@@ -1,55 +1,43 @@
 # Whisker All-In-One Tweaks
 
-A live, in-game-styled configuration mod for **Whiskerwood** (`0.7.216.0` / Unreal Engine `5.8`). Open the floating draggable tweaks window at any time with **`F8`** or the **`Tweaks [F8]`** button in the top-left HUD.
+Open **Tweaks [F8]** or press **F8** in a colony to adjust 20 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
-## Features
+## Whiskers
 
-- **In-game floating UI** styled with Whiskerwood's parchment/wood palette and fonts, toggled by `Tweaks [F8]` or `F8`.
-- **Per-save persistence** via `ModAPI.WriteModSaveData`, with a `1.0s` watchdog that keeps global whisker multipliers intact across weather, temperature, day transitions, and new arrivals.
-- **Per-row `Rst`, per-category `Reset`, and global `Reset All`** controls.
-- **Clean map unload** — `ReceiveEndPlay` removes the active world effect/modifier and restores vanilla DataTable and component baselines so boosted values are not baked into saves.
+Movement, carry capacity, and productivity use each whisker's current characteristics and active global and personal bonuses. The debuff slider scales negative bonuses before applying the multipliers. For example, a whisker with 3 base carry slots and a +1 bonus can carry 8 items at 2×.
 
-## Multipliers (19 Sliders)
+The mod updates the live values on slider changes, after arrivals, and every 0.25 seconds while a whisker adjustment is active. Each update starts from the underlying stats so boosts do not compound. Resetting a stat restores the current unscaled value and stops controlling it. No world effect is spawned. The startup definitions and one-time cleanup on load support saves from earlier versions.
 
-| Category | Slider | Range | Default | Notes |
-| --- | --- | --- | --- | --- |
-| **Whiskers** | Movement Speed | `0.5x – 21.0x` | `1.0x` | Global speed modifier (`speedMod`) |
-| **Whiskers** | Carry Bonus Multiplier | `0.5x – 21.0x` | `1.0x` | Global carry bonus (`carryMod`) |
-| **Whiskers** | Work Productivity | `0.5x – 21.0x` | `1.0x` | Global productivity (`productivityMod`) |
-| **Whiskers** | Debuff Penalty Scale | `0.0x – 2.0x` | `1.0x` | Scales negative `AgentModifiers` rows |
-| **Crops & Farming** | Crop Harvest Yield | `0.5x – 21.0x` | `1.0x` | Scales `GlobalCropYieldFactor` & terrain yield |
-| **Crops & Farming** | Crop Growth Speed | `0.5x – 21.0x` | `1.0x` | Scales `Crops.GrowthPeriodInYears` & terrain growth |
-| **Crops & Farming** | Soil Fertility Recovery | `0.5x – 21.0x` | `1.0x` | Scales `YearsForFullNutrientRecovery` |
-| **Crops & Farming** | Farm Rock Clearing Speed | `0.5x – 21.0x` | `1.0x` | Accelerates rock reduction on active fields |
-| **Forestry, Mining & Earthworks** | Tree Cutting Speed | `0.5x – 21.0x` | `1.0x` | Wild tree `baseChopTime` |
-| **Forestry, Mining & Earthworks** | Stone Mining Speed | `0.5x – 21.0x` | `1.0x` | Mineable stone `baseChopTime` |
-| **Forestry, Mining & Earthworks** | Ore Mining Speed | `0.5x – 21.0x` | `1.0x` | Ore `oreChopTimes` & non-stone mineables |
-| **Forestry, Mining & Earthworks** | Wood Drop Yield | `0.5x – 21.0x` | `1.0x` | Wild tree `nReturnedOnChop` |
-| **Forestry, Mining & Earthworks** | Ore & Stone Drop Yield | `0.5x – 21.0x` | `1.0x` | Mined block `nReturnedOnChop` |
-| **Forestry, Mining & Earthworks** | Earthworks Fill Speed | `0.5x – 21.0x` | `1.0x` | `TerraformCell.workTimePerCycle` |
-| **Industry, Research & Transport** | Industry / Crafting Speed | `0.5x – 21.0x` | `1.0x` | `IndustryRecipes.recipeTime` |
-| **Industry, Research & Transport** | Research Speed / Cost | `0.5x – 21.0x` | `1.0x` | `unlocks.scienceCost` & lab recipes |
-| **Industry, Research & Transport** | Education / Guild Speed | `0.5x – 21.0x` | `1.0x` | `SystemTunes` `education*Duration` |
-| **Industry, Research & Transport** | Ladder, Stair & Transport | `0.5x – 21.0x` | `1.0x` | Mining shaft ladders (`ULadder`), `UStairs`, `USlide`, `AElevator` |
-| **Industry, Research & Transport** | Tool Wear Rate | `0.0x – 2.0x` | `1.0x` | `UChoppable.baseToolWear` |
+## Controls
 
-## Project Structure
+| Category | Controls | Range |
+| --- | --- | --- |
+| Whiskers | Movement Speed, Carry Bonus Multiplier, Work Productivity | 0.5×–21× |
+| Whiskers | Debuff Penalty Scale | 0×–2× |
+| Crops & Farming | Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed | 0.5×–21× |
+| Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore & Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
+| Forestry, Mining & Earthworks | Earthworks Stone Storage | 13–233, with 21 selecting **Auto** |
+| Industry, Research & Transport | Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, Ladder, Stair & Transport | 0.5×–21× |
+| Industry, Research & Transport | Tool Wear Rate | 0×–2× |
 
-- `mod/` — Loom `.lm` Blueprint/Widget sources, `PAL_WhiskerAllInOne.uasset` (ChunkId `1`), `WhiskerAllInOne.uplugin`, and `README.txt`
-- `scripts/build.ps1` — Runs `loom.exe check`, `LoomBuild`, `WWModCook`, and stages `dist/workshop/`
-- `assets/preview.png` — Steam Workshop preview thumbnail
-- `workshop.vdf` & `WORKSHOP.md` — SteamCMD upload template and Workshop listing copy
+Multipliers default to 1×. **Auto** leaves storage under the game's control or restores the capacity captured before the first adjustment. Lowering the limit preserves stored stone and reserved deliveries. The cap falls as the camp empties. If Groundworks+ controls this setting, leave it on Auto here.
 
-## Building from Source
+The wood slider affects wild trees. Planted wood uses the crop controls. Ore & Stone Drop Yield covers all mined blocks. Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs.
 
-Requires the Whiskerwood modkit ([Whiskerwood-Project](https://github.com/Whiskerwood-Modding/Whiskerwood-Project)) and custom UE 5.8, with `D:\Whiskerwood-Project\Content\Mods\WhiskerAllInOne` linked to `mod/`:
+## Build and test
+
+This version targets **Whiskerwood 0.7.216.0**. It requires the [Whiskerwood modkit](https://github.com/Whiskerwood-Modding/Whiskerwood-Project), its custom Unreal Engine 5.8, and Python 3.10+ on PATH. The modkit must contain the patch 35 schema in its checkout or have commit `f194eff` available in local Git history. Configure the modkit's `GameInstallDirectory.txt` first.
+
+Run from this repository in PowerShell.
 
 ```powershell
-.\scripts\build.ps1
+.\scripts\build.ps1 -SkipCook    # Compile and run Blueprint tests
+.\scripts\build.ps1 -StageOnly   # Also cook, verify, and stage in dist\workshop
+.\scripts\build.ps1              # Also install in the local Whiskerwood mods folder
 ```
 
-This checks the Loom sources, builds Blueprints, cooks `WhiskerAllInOne.pak` into `%LOCALAPPDATA%\Whiskerwood\Saved\mods\WhiskerAllInOne\`, and stages the ready-to-upload Steam Workshop folder in `dist\workshop\`.
+The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`. Override them with `-ProjectDir` and `-UECmd`.
 
-## Credits
+Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes six specific fields in a private copy of the editor schema so Loom can compile direct writes. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
-Created using the Whiskerwood modkit: https://github.com/Whiskerwood-Modding/Whiskerwood-Project
+The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. The modkit has no native colony simulation. Check the HUD, day changes, new arrivals, education, research costs, and save/reload in the game before publishing.
