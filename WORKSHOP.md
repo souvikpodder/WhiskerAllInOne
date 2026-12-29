@@ -18,7 +18,7 @@ Run `.\scripts\build.ps1` (or inspect `dist/workshop/`) to verify the clean Work
 3. Run:
 
 ```powershell
-steamcmd +login <your_steam_username> +workshop_build_item "C:\Users\souvi\.gemini\antigravity\scratch\WhiskerAllInOne\workshop.vdf" +quit
+steamcmd +login <your_steam_username> +workshop_build_item "D:\Whiskerwood-Project\My-mods\WhiskerAllInOne\workshop.vdf" +quit
 ```
 
 4. After Steam creates the item, copy the new `publishedfileid` back into `workshop.vdf`, set visibility to **Public** (or **Friends Only** / **Hidden** while testing) on Steam Workshop, and add your in-game screenshots!
