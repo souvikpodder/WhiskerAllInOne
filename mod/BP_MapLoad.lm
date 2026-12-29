@@ -21,6 +21,21 @@ var WatchChops: bool = false
 var KnownHarvest: set<Choppable>
 var KnownMines: set<Choppable>
 var PendingChops: array<Choppable>
+var YieldAPI: ModAPI
+var YieldStore: string = "WhiskerAllInOne.YieldCells"
+var YieldRecords: map<int, int>
+var YieldOwners: map<int, Choppable>
+var YieldOrder: array<int>
+var YieldCursor: int = 0
+var YieldPreview: map<int, IntVector>
+var YieldSelection: set<IntVector>
+var YieldMineSelection: set<IntVector>
+var PendingPreview: array<IntVector>
+var WatchYields: bool = false
+var YieldTool: MineTool
+var NextPreviewTime: float = 0.0
+var NextToolSearch: float = 0.0
+var FarmYieldApplied: float = 1.0
 var KnownLadders: set<Ladder>
 var KnownStairs: set<Stairs>
 var BuildingsChanged: bool = false
@@ -126,6 +141,10 @@ private fn OnLoadingFinished() {
     RetireLegacyModifiers()
     CaptureBaselines()
     LoadSavedSettings()
+    // Standing crops and partially worked deposits are part of the save.
+    FarmYieldApplied = Settings["cropYield"]
+    YieldAPI = ModAPI.GetModAPI()
+    LoadYieldRecords()
     ApplyAllSettings()
     ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
     MountUI()
@@ -229,6 +248,7 @@ private fn OnCategoryReset(category: string) {
         ResetKey("soilRecovery", 1.0)
         ResetKey("rockClearSpeed", 1.0)
         ApplyCropsAndSoil()
+        ApplyChoppables()
     } else if category == "mining" {
         ResetKey("treeChopSpeed", 1.0)
         ResetKey("stoneMineSpeed", 1.0)
@@ -377,6 +397,9 @@ private fn ApplyCategory(key: string) {
         ApplyAgentModifiers()
     } else if key == "cropYield" || key == "cropGrowth" || key == "soilRecovery" || key == "rockClearSpeed" {
         ApplyCropsAndSoil()
+        if key == "cropYield" {
+            ApplyChoppables()
+        }
     } else if key == "treeChopSpeed" || key == "stoneMineSpeed" || key == "oreMineSpeed" || key == "woodYield" || key == "oreYield" || key == "toolWear" {
         ApplyChoppables()
         if key == "toolWear" {
@@ -541,7 +564,21 @@ private fn ApplyCropsAndSoil() {
     ApplyFarmTerrain()
 }
 
+private fn RescaleStandingCrops(mult: float) {
+    // The game applies the global factor to future growth. Bring existing
+    // unharvested plants (including farmed wood) to the same scale once.
+    if mult != FarmYieldApplied {
+        for fc, i in Sys.m_terrain.FarmCells {
+            if fc.CropIndex >= 0 && fc.GrowingNumberCached > 0 && int(fc.HarvestedYield) == 0 && fc.PotentialYield > 0.0 {
+                Sys.m_terrain.FarmCells[i].PotentialYield = float(fc.PotentialYield) * mult / FarmYieldApplied
+            }
+        }
+        FarmYieldApplied = mult
+    }
+}
+
 private fn ApplyFarmTerrain() {
+    RescaleStandingCrops(Settings["cropYield"])
     Sys.m_terrain.GlobalCropYieldFactor = OrigTerrainCropYield * Settings["cropYield"]
     Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery = KismetMathLibrary.FMax(0.01, OrigNutrientRecoveryYears / Settings["soilRecovery"])
     let growth = float(Sys.m_terrain.ExternalCropGrowthModifier)
@@ -554,6 +591,275 @@ private fn ApplyFarmTerrain() {
     }
 }
 
+// The mine tool and the extraction tick both read TerrainCell.Health. The
+// choppable's nReturnedOnChop is only the amount taken in one work cycle.
+// Address just the selected or designated cells, never copy the terrain.
+private fn YieldIndex(pos: IntVector) -> int {
+    let origin = Sys.m_terrain.Origin
+    let size = Sys.m_terrain.Extent
+    let x = pos.X - origin.X
+    let y = pos.Y - origin.Y
+    let z = pos.Z - origin.Z
+    if x < 0 || y < 0 || z < 0 || x >= size.X || y >= size.Y || z >= size.Z {
+        return -1
+    }
+    return (z * size.Y + y) * size.X + x
+}
+
+// ETerrainFlag.Solid or ETerrainSubtype.Wood / Berries / Flax.
+// Ignore empty terrain, blockers, farms and material that has been depleted.
+private fn YieldKind(idx: int) -> int {
+    if idx < 0 || idx >= Sys.m_terrain.Cells.Length() {
+        return 0
+    }
+    let cell = Sys.m_terrain.Cells[idx]
+    if int(cell.Health) == 0 {
+        return 0
+    }
+    let flags = int(cell.TypesAndFlags)
+    if KismetMathLibrary.And_IntInt(flags, 32) != 0 {
+        return 32
+    }
+    let kind = KismetMathLibrary.And_IntInt(flags, 7)
+    if kind == 1 || kind == 2 || kind == 4 {
+        let farm = cell.FarmCellIndex
+        if farm >= 0 && farm < Sys.m_terrain.FarmCells.Length() {
+            if Sys.m_terrain.FarmCells[farm].CellIndex == idx {
+                return 0
+            }
+        }
+        return kind
+    }
+    return 0
+}
+
+private fn YieldScale(kind: int) -> float {
+    if kind == 32 {
+        return Settings["oreYield"]
+    }
+    if kind == 1 {
+        return Settings["woodYield"]
+    }
+    return Settings["cropYield"]
+}
+
+// A save can contain a changed block, including one under the cursor. Keep
+// three bytes per adjusted cell as one integer: kind, original, scaled.
+// A work cycle can lower the live amount without invalidating this record.
+private fn LoadYieldRecords() {
+    for key in YieldAPI.ListModSaveDataKeys(YieldStore) {
+        let record = int(YieldAPI.ReadModSaveData(YieldStore, key, "0"))
+        if !ReadYieldRecord(key, record) {
+            YieldAPI.DeleteModSaveData(YieldStore, key)
+        }
+    }
+}
+
+private fn ReadYieldRecord(key: string, record: int) -> bool {
+    let idx = int(key)
+    let kind = YieldKind(idx)
+    if kind == 0 || string(idx) != key || record <= 0 || record / 65536 != kind || (record / 256) % 256 == 0 || record % 256 == 0 {
+        return false
+    }
+    if int(Sys.m_terrain.Cells[idx].Health) > record % 256 {
+        return false
+    }
+    YieldRecords.Add(idx, record)
+    return true
+}
+
+private fn ForgetYield(idx: int) {
+    YieldOwners.Remove(idx)
+    YieldPreview.Remove(idx)
+    YieldRecords.Remove(idx)
+    if KismetSystemLibrary.IsValid(YieldAPI) {
+        YieldAPI.DeleteModSaveData(YieldStore, string(idx))
+    }
+}
+
+private fn ScaleCell(idx: int, kind: int, mult: float) {
+    let live = int(Sys.m_terrain.Cells[idx].Health)
+    let base = live
+    let previous = live
+    let known = YieldRecords.Contains(idx)
+    if known {
+        let record = YieldRecords[idx]
+        base = (record / 256) % 256
+        previous = record % 256
+        if record / 65536 != kind || live > previous {
+            // A replacement cell or a later change from another mod.
+            ForgetYield(idx)
+            return
+        }
+    }
+    let target = KismetMathLibrary.Clamp(KismetMathLibrary.Round(float(base) * mult), 1, 255)
+    if target != previous {
+        let remaining = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(live * target) / float(previous)))
+        Sys.m_terrain.Cells[idx].Health = KismetMathLibrary.Conv_IntToByte(remaining)
+    }
+    if target == base {
+        if known {
+            ForgetYield(idx)
+        }
+    } else if target != previous {
+        let encoded = kind * 65536 + base * 256 + target
+        YieldRecords.Add(idx, encoded)
+        if !known {
+            YieldOrder.Add(idx)
+        }
+        if KismetSystemLibrary.IsValid(YieldAPI) {
+            YieldAPI.WriteModSaveData(YieldStore, string(idx), string(encoded))
+        }
+    }
+}
+
+private fn RefreshYieldRecords() {
+    for idx in YieldRecords.Keys().Keys {
+        let kind = YieldKind(idx)
+        if kind == 0 {
+            ForgetYield(idx)
+        } else {
+            ScaleCell(idx, kind, YieldScale(kind))
+        }
+    }
+    YieldOrder = YieldRecords.Keys().Keys
+    YieldCursor = 0
+    YieldPreview.Clear()
+    YieldSelection.Clear()
+    YieldMineSelection.Clear()
+    PendingPreview.Clear()
+    NextPreviewTime = 0.0
+}
+
+private fn TrackHarvestCell(c: Choppable, pos: IntVector) {
+    let idx = YieldIndex(pos)
+    let kind = YieldKind(idx)
+    if kind == 0 || c.bMineable != (kind == 32) {
+        return
+    }
+    if !YieldRecords.Contains(idx) {
+        ScaleCell(idx, kind, YieldScale(kind))
+    }
+    if YieldRecords.Contains(idx) {
+        YieldOwners.Add(idx, c)
+    }
+}
+
+// Retire cancelled targets and previews in bounded batches. Never put a
+// mined-out block back, or overwrite a different plant at the old location.
+private fn RetireYieldCells() {
+    let count = KismetMathLibrary.Min(12, YieldOrder.Length())
+    for i in 1..count {
+        if YieldCursor >= YieldOrder.Length() {
+            YieldCursor = 0
+        }
+        let idx = YieldOrder[YieldCursor]
+        let keep = false
+        if YieldPreview.Contains(idx) {
+            keep = YieldSelection.Contains(YieldPreview[idx])
+        }
+        if !keep && YieldOwners.Contains(idx) {
+            let c = YieldOwners[idx]
+            keep = KismetSystemLibrary.IsValid(c) && (KnownHarvest.Contains(c) || KnownMines.Contains(c))
+        }
+        if keep {
+            YieldCursor += 1
+        } else {
+            let kind = YieldKind(idx)
+            if kind == 0 {
+                ForgetYield(idx)
+            } else {
+                ScaleCell(idx, kind, 1.0)
+            }
+            let last = YieldOrder.Length() - 1
+            YieldOrder[YieldCursor] = YieldOrder[last]
+            YieldOrder.Remove(last)
+        }
+    }
+}
+
+private fn PreviewYieldCell(pos: IntVector, solid: bool) {
+    let idx = YieldIndex(pos)
+    if idx < 0 {
+        return
+    }
+    if !YieldRecords.Contains(idx) {
+        let kind = YieldKind(idx)
+        if kind != 0 && solid == (kind == 32) {
+            ScaleCell(idx, kind, YieldScale(kind))
+        }
+    }
+    if YieldRecords.Contains(idx) {
+        YieldPreview.Add(idx, pos)
+    }
+}
+
+// Process only changes to the drag selection. A stationary mouse over a
+// large rectangle must not walk every cell again each time we poll.
+private fn QueueYieldPreview(plants: array<IntVector>) {
+    let selected = YieldMineSelection
+    selected.AddItems(plants)
+    if selected.Length() == 0 {
+        PendingPreview.Clear()
+        // A drag may just have become a job. Register new components before
+        // retiring their preview, even when the player is marking while paused.
+        if WatchChops && YieldSelection.Length() > 0 {
+            QueueNewChoppables()
+        }
+    } else {
+        let added = selected.Difference(YieldSelection).Result
+        PendingPreview.Append(added.ToArray().Result)
+    }
+    YieldSelection = selected
+}
+
+private fn ApplyPendingPreview() {
+    let count = KismetMathLibrary.Min(32, PendingPreview.Length())
+    for i in 1..count {
+        let last = PendingPreview.Length() - 1
+        let pos = PendingPreview[last]
+        if YieldSelection.Contains(pos) {
+            PreviewYieldCell(pos, YieldMineSelection.Contains(pos))
+        }
+        PendingPreview.Remove(last)
+    }
+}
+
+private fn CollectYieldPreview(now: float) {
+    NextPreviewTime = now + 0.1
+    YieldMineSelection.Clear()
+    if Settings["oreYield"] != 1.0 {
+        if !KismetSystemLibrary.IsValid(YieldTool) && now >= NextToolSearch {
+            YieldTool = GameplayStatics.GetActorOfClass(MineTool)
+            NextToolSearch = now + 0.25
+        }
+        if KismetSystemLibrary.IsValid(YieldTool) {
+            let hover = YieldTool.m_resourceHoverWidget
+            if KismetSystemLibrary.IsValid(hover) {
+                if hover.IsVisible() {
+                    // The mine tool anchors this component at the tile center
+                    // and two grid units above the block.
+                    let p = hover.K2_GetComponentLocation()
+                    YieldMineSelection.Add(IntVector(X: KismetMathLibrary.FFloor(p.X / 50.0), Y: KismetMathLibrary.FFloor(p.Y / 50.0), Z: KismetMathLibrary.Round(p.Z / 50.0) - 2))
+                }
+            }
+        }
+        if KismetSystemLibrary.IsValid(Sys.m_mineViz) {
+            YieldMineSelection.AddItems(Sys.m_mineViz.m_mineToolMeshes.Locations.Keys().Keys)
+        }
+    }
+    let plants: array<IntVector> = []
+    if (Settings["woodYield"] != 1.0 || Settings["cropYield"] != 1.0) && KismetSystemLibrary.IsValid(Sys.m_resourceMarkingViz) {
+        plants = Sys.m_resourceMarkingViz.m_resourceMarkingToolMeshes.Locations.Keys().Keys
+    }
+    if YieldMineSelection.Length() > 0 || plants.Length() > 0 || YieldSelection.Length() > 0 {
+        QueueYieldPreview(plants)
+    }
+    if YieldOrder.Length() > 0 && PendingPreview.Length() == 0 && PendingChops.Length() == 0 {
+        RetireYieldCells()
+    }
+}
+
 private fn ApplyOneChoppable(c: Choppable) {
     if !KismetSystemLibrary.IsValid(c) {
         return
@@ -563,6 +869,9 @@ private fn ApplyOneChoppable(c: Choppable) {
     let stoneMult = Settings["stoneMineSpeed"]
     let oreMult = Settings["oreMineSpeed"]
     let yieldMult = if c.bMineable { Settings["oreYield"] } else { Settings["woodYield"] }
+    if !c.bMineable && (c.ResourceType == "berries" || c.ResourceType == "flax") {
+        yieldMult = Settings["cropYield"]
+    }
     let wearMult = Settings["toolWear"]
 
     let baseT = OrigChopTime[c]
@@ -587,6 +896,12 @@ private fn ApplyOneChoppable(c: Choppable) {
         c.oreChopTimes = scaledOres
     }
     c.nReturnedOnChop = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(OrigChopYield[c]) * yieldMult))
+    if yieldMult != 1.0 {
+        let owner = cast(c.GetOwner(), GridActor)
+        if KismetSystemLibrary.IsValid(owner) {
+            TrackHarvestCell(c, owner.liveFootprint.rootPosition)
+        }
+    }
     c.baseToolWear = OrigChopWear[c] * wearMult
 }
 
@@ -597,7 +912,9 @@ private fn ApplyChoppables() {
         return
     }
     PendingChops.Clear()
-    let active = Settings["treeChopSpeed"] != 1.0 || Settings["stoneMineSpeed"] != 1.0 || Settings["oreMineSpeed"] != 1.0 || Settings["woodYield"] != 1.0 || Settings["oreYield"] != 1.0 || Settings["toolWear"] != 1.0
+    RefreshYieldRecords()
+    WatchYields = Settings["woodYield"] != 1.0 || Settings["oreYield"] != 1.0 || Settings["cropYield"] != 1.0
+    let active = WatchYields || Settings["treeChopSpeed"] != 1.0 || Settings["stoneMineSpeed"] != 1.0 || Settings["oreMineSpeed"] != 1.0 || Settings["toolWear"] != 1.0
     if !active && !WatchChops {
         return
     }
@@ -924,8 +1241,21 @@ on ReceiveTick(dt: float) {
     if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
         return
     }
+    // The player can inspect a mining selection while the colony is paused.
+    if WatchYields && KismetSystemLibrary.IsValid(YieldAPI) {
+        let now = GameplayStatics.GetRealTimeSeconds()
+        if now >= NextPreviewTime {
+            CollectYieldPreview(now)
+        }
+        if PendingPreview.Length() > 0 {
+            ApplyPendingPreview()
+        }
+    }
     if KismetSystemLibrary.IsValid(Sys.m_worldTime) {
         if Sys.m_worldTime.m_paused {
+            if PendingChops.Length() > 0 {
+                ApplyPendingChops()
+            }
             return
         }
     }
@@ -1021,6 +1351,10 @@ private fn RestoreAll() {
     IsReady = false
     ClearClimbOffsets()
     InitDefaultSettings()
+    if KismetSystemLibrary.IsValid(Sys) {
+        RefreshYieldRecords()
+        RescaleStandingCrops(1.0)
+    }
     ApplyAgentModifiers()
     if KismetSystemLibrary.IsValid(Sys) {
         ApplyStoneStorage()

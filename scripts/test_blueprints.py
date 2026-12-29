@@ -441,3 +441,191 @@ settings["moveSpeed"] = 1.0
 run("ApplyAgentModifiers")
 close(get(state, "derived_speedPercent"), 90)
 u.log("WWTEST scheduled population updates and immediate reset passed")
+
+# Terrain health caps what can actually be taken. Mirror the shipped deposit
+# and wild plant sizes. Use a nonzero origin and a second layer to test indexing.
+run("InitDefaultSettings")
+terrain.import_text(
+    "(Origin=(X=-3,Y=5,Z=-1),Extent=(X=6,Y=1,Z=2),Cells=("
+    "(TypesAndFlags=160,Health=2),(TypesAndFlags=32,Health=3),"
+    "(TypesAndFlags=32,Health=8),(TypesAndFlags=1,Health=5),"
+    "(TypesAndFlags=2,Health=8),(TypesAndFlags=4,Health=6),"
+    "(TypesAndFlags=1,Health=5),(TypesAndFlags=32,Health=0),"
+    "(TypesAndFlags=6,Health=10),(TypesAndFlags=0,Health=5),"
+    "(TypesAndFlags=32,Health=18),(TypesAndFlags=32,Health=2)),"
+    "FarmCells=((CellIndex=6,CropIndex=7,PotentialYield=1.25),"
+    "(CellIndex=8,CropIndex=0,PotentialYield=2),"
+    "(CellIndex=9,CropIndex=1,PotentialYield=2,HarvestedYield=1)))")
+cells = get(terrain, "Cells")
+farm_cell = cells[6]
+put(farm_cell, "FarmCellIndex", 0)
+cells[6] = farm_cell
+farm_rows = get(terrain, "FarmCells")
+for i, fc in enumerate(farm_rows):
+    put(fc, "GrowingNumberCached", 2)
+    farm_rows[i] = fc
+
+
+def pos(i):
+    return u.IntVector(i % 6 - 3, 5, i // 6 - 1)
+
+
+def amounts():
+    return [get(c, "Health") for c in cells]
+
+
+def remaining(i, value):
+    cell = cells[i]
+    put(cell, "Health", value)
+    cells[i] = cell
+
+
+base = [2, 3, 8, 5, 8, 6, 5, 0, 10, 5, 18, 2]
+assert amounts() == base, amounts()
+settings["oreYield"] = 21.0
+settings["woodYield"] = 1.5
+settings["cropYield"] = 3.0
+for i in range(12):
+    assert run("YieldIndex", args=(pos(i),)) == i
+for bad in (u.IntVector(-4, 5, -1), u.IntVector(3, 5, 0), pos(12)):
+    assert run("YieldIndex", args=(bad,)) == -1
+    run("PreviewYieldCell", args=(bad, True))
+for _ in range(2):
+    for i in range(12):
+        get(mod, "YieldSelection").add(pos(i))
+        run("PreviewYieldCell", args=(pos(i), i in (0, 1, 2, 7, 10)))
+    run("RetireYieldCells")
+    assert amounts() == [42, 63, 168, 8, 24, 18, 5, 0, 10, 5, 255, 2], amounts()
+assert len(get(mod, "YieldRecords")) == 7
+get(mod, "YieldSelection").clear()
+run("RetireYieldCells")
+assert amounts() == base and not len(get(mod, "YieldOrder")), amounts()
+u.log("WWTEST selection preview, cancellation, bounds, farms and byte limit passed")
+
+# Test a real owner/footprint plus tool yield, then promote a preview to a job.
+actor = cdo("GridActor")
+footprint = get(actor, "liveFootprint")
+footprint.import_text("(rootPosition=(X=-3,Y=5,Z=-1))")
+block = u.new_object(kind, outer=actor)
+put(block, "bMineable", True)
+put(block, "ResourceType", "stone")
+put(block, "nReturnedOnChop", 2)
+targets.add(block)
+run("PreviewYieldCell", args=(pos(0), True))
+run("ApplyChoppables")
+assert amounts()[0] == 42 and get(block, "nReturnedOnChop") == 42
+assert get(mod, "YieldOwners")[0] == block
+run("RetireYieldCells")
+assert amounts()[0] == 42
+settings["oreYield"] = 7.5
+run("ApplyCategory", args=("oreYield",))
+assert amounts()[0] == 15 and get(block, "nReturnedOnChop") == 15
+settings["oreYield"] = 1.0
+run("ApplyCategory", args=("oreYield",))
+assert amounts()[0] == 2 and get(block, "nReturnedOnChop") == 2
+targets.discard(block)
+u.log("WWTEST marked stone 2 -> 42 -> 15 -> 2 passed")
+
+settings["oreYield"] = 21.0
+for i in (1, 2, 11):
+    run("PreviewYieldCell", args=(pos(i), True))
+remaining(1, 42)
+remaining(2, 0)
+remaining(11, 52)
+# Rebuild the ledger with just the saved keys and the current terrain.
+records = get(mod, "YieldRecords")
+saved = {str(i): records[i] for i in records}
+records.clear()
+assert run("ReadYieldRecord", args=("1", saved["1"]))
+for key in ("2", "11"):
+    assert not run("ReadYieldRecord", args=(key, saved[key]))
+assert not run("ReadYieldRecord", args=("not-an-index", saved["1"]))
+assert not run("ReadYieldRecord", args=("3", saved["1"]))
+assert not run("ReadYieldRecord", args=("12", saved["1"]))
+run("RefreshYieldRecords")
+assert amounts()[1:3] == [42, 0] and amounts()[11] == 52, amounts()
+settings["oreYield"] = 1.0
+run("RefreshYieldRecords")
+assert amounts()[1:3] == [2, 0] and amounts()[11] == 52, amounts()
+assert not len(get(mod, "YieldRecords"))
+u.log("WWTEST partial extraction, depleted block, outside changes and reset passed")
+
+for i, resource, expected in [(3, "wood", 8), (4, "berries", 24), (5, "flax", 18)]:
+    footprint.import_text(f"(rootPosition=(X={i - 3},Y=5,Z=-1))")
+    plant = u.new_object(kind, outer=actor)
+    put(plant, "bMineable", False)
+    put(plant, "ResourceType", resource)
+    put(plant, "nReturnedOnChop", 2)
+    run("ApplyOneChoppable", args=(plant,))
+    assert amounts()[i] == expected, (resource, amounts())
+    close(get(plant, "nReturnedOnChop"), 3 if resource == "wood" else 6)
+run("ApplyFarmTerrain")
+run("ApplyFarmTerrain")
+farms = get(terrain, "FarmCells")
+assert [get(fc, "PotentialYield") for fc in farms] == [3.75, 6, 2]
+run("InitDefaultSettings")
+run("ApplyFarmTerrain")
+run("RefreshYieldRecords")
+assert [get(fc, "PotentialYield") for fc in farms] == [1.25, 2, 2]
+assert amounts()[3:6] == base[3:6]
+u.log("WWTEST wild wood, berries, flax, planted wood, planted food and harvest safety passed")
+
+# A stable drag selection should do no additional per-cell work. A change in
+# location at the same size is still a real change, even during a pause.
+settings["oreYield"] = 21.0
+settings["woodYield"] = 2.0
+selected = get(mod, "YieldMineSelection")
+selected.add(pos(0))
+run("QueueYieldPreview", args=([pos(3)],))
+run("ApplyPendingPreview")
+assert amounts()[0] == 42 and amounts()[3] == 10
+run("QueueYieldPreview", args=([pos(3)],))
+assert not len(get(mod, "PendingPreview"))
+selected.clear()
+selected.add(pos(1))
+run("QueueYieldPreview", args=([],))
+run("ApplyPendingPreview")
+run("RetireYieldCells")
+assert amounts()[:4] == [2, 42, 0, 5], amounts()
+selected.clear()
+run("QueueYieldPreview", args=([],))
+run("RetireYieldCells")
+assert amounts()[:4] == [2, 2, 0, 5]
+
+terrain.import_text("(Origin=(X=0,Y=0,Z=0),Extent=(X=80,Y=1,Z=1),Cells=("
+                    + ",".join(["(TypesAndFlags=32,Health=2)"] * 80) + "))")
+cells = get(terrain, "Cells")
+for i in range(80):
+    selected.add(u.IntVector(i, 0, 0))
+run("QueueYieldPreview", args=([],))
+run("ApplyPendingPreview")
+assert amounts().count(42) == 32
+run("QueueYieldPreview", args=([],))
+assert len(get(mod, "PendingPreview")) == 48
+selected.clear()
+run("QueueYieldPreview", args=([],))
+assert not len(get(mod, "PendingPreview"))
+for _ in range(3):
+    run("RetireYieldCells")
+assert amounts() == [2] * 80
+u.log("WWTEST selection changes, batching and cancellation passed")
+
+# Exercise the game's selection map and conversion from world coordinates.
+viz = cdo("MineViz")
+library.call_method("SetObjectPropertyByName", args=(systems, "m_mineViz", viz))
+mesh = get(viz, "m_mineToolMeshes")
+mesh.import_text("(Locations=(((X=0,Y=0,Z=0),()),((X=1,Y=0,Z=0),())))")
+tool = cdo("MineTool")
+hover = u.new_object(u.load_class(None, "/Script/ProjectArco.MineToolWidgetComponent"))
+library.call_method("SetObjectPropertyByName", args=(mod, "YieldTool", tool))
+library.call_method("SetObjectPropertyByName", args=(tool, "m_resourceHoverWidget", hover))
+hover.set_visibility(True)
+hover.set_world_location(u.Vector(175, 25, 100), False, True)
+run("CollectYieldPreview", args=(1.0,))
+run("ApplyPendingPreview")
+assert amounts()[:4] == [42, 42, 2, 42], amounts()[:4]
+hover.set_visibility(False)
+mesh.import_text("(Locations=())")
+run("CollectYieldPreview", args=(2.0,))
+assert amounts() == [2] * 80
+u.log("WWTEST native mining drag and hover coordinates passed")

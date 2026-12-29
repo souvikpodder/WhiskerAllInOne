@@ -24,7 +24,15 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 
 Multipliers default to 1×. **Auto** leaves storage under the game's control or restores the capacity captured before the first adjustment. Lowering the limit preserves stored stone and reserved deliveries. The cap falls as the camp empties. If Groundworks+ controls this setting, leave it on Auto here.
 
-The wood slider affects wild trees. Planted wood uses the crop controls. Ore & Stone Drop Yield covers all mined blocks. Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs.
+Tool wear affects harvesting and industry. The two research recipes use the research slider independently of other crafting. Research also scales unlock costs.
+
+### Harvest and mining yields
+
+- **Ore & Stone Drop Yield** scales the supply in each mining target and the amount a whisker can take per work cycle. A fresh block with 2 stone has 42 at 21×.
+- **Wood Drop Yield** scales wild trees.
+- **Crop Harvest Yield** scales wild berries and flax, plus all farm crops including planted trees. When the slider changes, standing crops that have yet to be harvested adjust once. Partially harvested crops keep their accumulated yield.
+
+Wild resources and deposits hold whole units, capped at 255 by the game. The mod tracks adjusted cells in the colony's mod save data to avoid multiplying a saved amount again. Resetting a yield restores the unscaled share remaining. To remove the mod, first reset yields to 1× and save the colony.
 
 ### Mining ladders
 
@@ -34,7 +42,7 @@ Patch 35 advances climbers at a fixed rate. The mod measures each active whisker
 
 ## Performance
 
-The mod checks for new harvesting and transport components once a second while their respective tweaks are active. Resetting harvesting speeds, yields and tool wear stops the harvesting scan. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets are processed up to 32 per frame.
+The mod checks for new harvesting and transport components once a second while their respective tweaks are active. Resetting harvesting speeds, yields and tool wear stops the harvesting scan. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets and selection previews are each processed up to 32 per frame. The preview also works while paused.
 
 Harvesting speeds, yields, tool wear, industry and research preview while dragging and apply on release. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain and buildings without rewriting static tables.
 

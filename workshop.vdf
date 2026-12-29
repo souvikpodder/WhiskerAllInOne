@@ -7,5 +7,5 @@
 	"visibility"		"2"
 	"title"		"Whisker All-In-One Tweaks"
 	"description"		"Floating in-game-styled live configuration menu (F8 or top-left Tweaks button) for whisker speed, carry capacity, productivity, debuffs, crops & soil, tree cutting, stone/ore mining, separate wood and ore/stone drop yields, farm rocks, earthworks fill speed and storage, industry, research, education, mining shaft ladders/stairs/slides/elevators, and tool wear."
-	"changenote"		"v1.1.5 - Lighter mining and whisker updates. Heavy slider changes apply once on release. Removed daily rewrites of recipe, research and education tables."
+	"changenote"		"v1.1.6 - Mining yields now scale remaining block supplies and previews. Fixed yields for wild wood, wild berries and flax, and standing crops including planted trees."
 }

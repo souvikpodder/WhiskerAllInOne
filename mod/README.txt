@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.5
+Whisker All-In-One Tweaks v1.1.6
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -18,6 +18,7 @@ Sliders:
 
 [CROPS & FARMING]
 - Crop Harvest Yield: 0.5x - 21.0x (default 1.0x)
+  Covers planted crops including trees, plus wild berries and flax.
 - Crop Growth Speed: 0.5x - 21.0x (default 1.0x)
 - Soil Fertility Recovery: 0.5x - 21.0x (default 1.0x)
 - Farm Rock Clearing Speed: 0.5x - 21.0x (default 1.0x)
@@ -27,7 +28,11 @@ Sliders:
 - Stone Mining Speed: 0.5x - 21.0x (default 1.0x)
 - Ore Mining Speed: 0.5x - 21.0x (default 1.0x)
 - Wood Drop Yield: 0.5x - 21.0x (default 1.0x)
+  Applies to wild trees. Use Crop Harvest Yield for planted trees.
 - Ore & Stone Drop Yield: 0.5x - 21.0x (default 1.0x)
+  Changes the remaining supply and the amount collected per work cycle.
+  Large selections update in batches. The game stores up to 255 per cell.
+  Reset yields to 1x and save before removing the mod to restore supplies.
 - Earthworks Fill Speed: 0.5x - 21.0x (default 1.0x)
 - Earthworks Stone Storage: 13 - 233 (21 selects Auto to restore each camp's original capacity)
   Reducing capacity protects stored stone and incoming deliveries.
