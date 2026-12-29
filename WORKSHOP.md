@@ -34,6 +34,7 @@ Toggle the panel anytime with [b]F8[/b] or the [b]Tweaks [F8][/b] button in the 
 [h2]Features[/h2]
 [list]
 [*][b]Live sliders[/b] saved automatically per colony and cleanly restored on exit.
+[*]Mining opens with normal terrain colors. Pick an ore to see the survey overlay, or choose [b]All Ores[/b] as the starting highlight in Settings > Mods.
 [*][b]Per-row Rst[/b], [b]per-category Reset[/b], and global [b]Reset All[/b] buttons.
 [*][b]Whiskers:[/b] Movement Speed, Carry Bonus Multiplier, Work Productivity, Debuff Penalty Scale (`0.0x - 2.0x`).
 [*][b]Crops & Farming:[/b] Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed.

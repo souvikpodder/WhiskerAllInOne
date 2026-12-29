@@ -764,6 +764,71 @@ run("CollectYieldPreview", args=(2.0,))
 assert amounts() == [2] * 80
 u.log("WWTEST native mining drag and hover coordinates passed")
 
+# Entry zero is the game's own None button. The editor has no native tool
+# implementation, so test which actions the live Blueprint would send.
+controller = cdo("/Game/Code/UnrealComponents/BP_PlayerController_Play.BP_PlayerController_Play_C")
+mine_class = get(controller, "m_mineToolClass")
+tool_bp = u.get_default_object(mine_class)
+params = get(tool_bp, "MetaDataParameters")
+ore_values = [get(p, "DefaultValue") for p in get(params, "ScalarParameters")
+              if str(get(p, "ParameterName")) == "OreIndex"]
+assert ore_values == [-1.0], ore_values
+assert get(tool_bp, "m_surveyorWidgetClass")
+
+
+def survey(actor, selected, first="no_item"):
+    get(actor, "m_surveyorInfo").import_text(
+        f'(surveyButtons=((oreType="{first}",oreIdx=-1),'
+        '(oreType="resource.allores",oreIdx=100),(oreType="goldore",oreIdx=4)),'
+        f'currentButtonIdx={selected})')
+
+
+def start_clear(enabled):
+    library.call_method("SetBoolPropertyByName", args=(mod, "StartMiningClear", enabled))
+
+
+def should_clear(actor):
+    return run("ShouldClearMiningView", args=(actor,))
+
+
+survey(tool, 1)
+start_clear(False)
+assert not should_clear(tool)
+start_clear(True)
+assert not should_clear(None)
+assert should_clear(tool)
+assert get(mod, "HandledMineTool") == tool
+for selected in (0, 2, 1):
+    survey(tool, selected)
+    assert not should_clear(tool)
+# New instance, already selected by the player. Returning to All Ores must
+# never trigger a second change in the same tool session.
+survey(tool_bp, 2)
+assert not should_clear(tool_bp)
+survey(tool_bp, 1)
+assert not should_clear(tool_bp)
+get(tool, "m_surveyorInfo").import_text("(surveyButtons=(),currentButtonIdx=1)")
+assert not should_clear(tool)
+assert get(mod, "HandledMineTool") == tool_bp
+survey(tool, 1)
+assert should_clear(tool)
+survey(tool_bp, 1, "unrelated")
+assert not should_clear(tool_bp)
+assert get(mod, "YieldTool") == tool
+# Exercise the real tick while paused with the yield multiplier at default.
+clock = cdo("WorldTime")
+library.call_method("SetObjectPropertyByName", args=(systems, "m_worldTime", clock))
+library.call_method("SetBoolPropertyByName", args=(clock, "m_paused", True))
+library.call_method("SetObjectPropertyByName", args=(mod, "HandledMineTool", None))
+settings["oreYield"] = 1.0
+survey(tool, 1)
+run("ReceiveTick", args=(0.0,))
+assert get(mod, "HandledMineTool") == tool
+assert not should_clear(tool)
+library.call_method("SetBoolPropertyByName", args=(clock, "m_paused", False))
+start_clear(False)
+u.log("WWTEST mining entry, manual filter choices, reopened tool and disabled option passed")
+
 # Use the actual game templates. The mining indicator's default duration is
 # different from the resource overrides that the worker uses in play.
 def harvest_template(asset):

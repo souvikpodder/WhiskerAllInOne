@@ -34,6 +34,10 @@ var YieldMineSelection: set<IntVector>
 var PendingPreview: array<IntVector>
 var WatchYields: bool = false
 var YieldTool: MineTool
+var StartMiningClear: bool = false
+var HandledMineTool: MineTool
+var MineParams: MaterialParameterCollection
+var LoggedMiningView: bool = false
 var NextPreviewTime: float = 0.0
 var NextToolSearch: float = 0.0
 var FarmYieldApplied: float = 1.0
@@ -89,6 +93,7 @@ on ReceiveBeginPlay {
     InitDefaultSettings()
     let api = ModAPI.GetModAPI()
     api.onLoadingFinished.bind(OnLoadingFinished)
+    api.onOptionChanged.bind(OnMiningOptionChanged)
     api.onDayStart.bind(OnDayStart)
     api.LogMessage("[WhiskerAllInOne] BP_MapLoad bound.", true)
 }
@@ -145,6 +150,14 @@ private fn OnLoadingFinished() {
     // Standing crops and partially worked deposits are part of the save.
     FarmYieldApplied = Settings["cropYield"]
     YieldAPI = ModAPI.GetModAPI()
+    StartMiningClear = YieldAPI.ReadModOptionValue("WhiskerAllInOne.MiningView", "None") == "None"
+    let controller = cast(GameplayStatics.GetPlayerController(0), PlayerController_Play)
+    if KismetSystemLibrary.IsValid(controller) && KismetSystemLibrary.IsValidClass(controller.m_mineToolClass) {
+        let template = cast(YieldAPI.LoadCdoOfClass(controller.m_mineToolClass), MineTool)
+        if KismetSystemLibrary.IsValid(template) {
+            MineParams = template.MetaDataParameters
+        }
+    }
     LoadYieldRecords()
     LoadingChops = true
     ApplyAllSettings()
@@ -833,6 +846,56 @@ private fn ApplyPendingPreview() {
     }
 }
 
+private fn OnMiningOptionChanged(optionId: string, value: string) {
+    if IsReady && optionId == "WhiskerAllInOne.MiningView" {
+        StartMiningClear = value == "None"
+        // A preference change only applies to the next opening.
+        HandledMineTool = GameplayStatics.GetActorOfClass(MineTool)
+    }
+}
+
+// Opening the tool creates a new actor. Only change its initial All Ores
+// selection, once, so explicit choices (including All Ores) remain usable.
+private fn ShouldClearMiningView(tool: MineTool) -> bool {
+    if !StartMiningClear || !KismetSystemLibrary.IsValid(tool) || tool == HandledMineTool {
+        return false
+    }
+    let buttons = tool.m_surveyorInfo.surveyButtons
+    if buttons.Length() < 2 {
+        return false
+    }
+    HandledMineTool = tool
+    let allOres = buttons[1].oreType == "resource.allores" && buttons[1].oreIdx == 100
+    let noOverlay = buttons[0].oreType == "no_item" && buttons[0].oreIdx == -1
+    return tool.m_surveyorInfo.currentButtonIdx == 1 && allOres && noOverlay
+}
+
+private fn CheckMiningView() {
+    if !KismetSystemLibrary.IsValid(YieldTool) {
+        // The game sets OreIndex when it opens the survey. Avoid looking
+        // for a mining actor every frame while another tool is active.
+        if KismetSystemLibrary.IsValid(MineParams) {
+            if KismetMaterialLibrary.GetScalarParameterValue(MineParams, "OreIndex") < 0.0 {
+                return
+            }
+        } else {
+            let now = GameplayStatics.GetRealTimeSeconds()
+            if now < NextToolSearch {
+                return
+            }
+            NextToolSearch = now + 0.25
+        }
+        YieldTool = GameplayStatics.GetActorOfClass(MineTool)
+    }
+    if ShouldClearMiningView(YieldTool) {
+        YieldTool.HandleHudAction(HudAction(action: "setEntryIndex", paramInt: 0))
+        if !LoggedMiningView && KismetSystemLibrary.IsValid(YieldAPI) {
+            LoggedMiningView = true
+            YieldAPI.LogMessage("[WhiskerAllInOne] Mining start filter after selecting None (0): " + string(YieldTool.m_surveyorInfo.currentButtonIdx), true)
+        }
+    }
+}
+
 private fn CollectYieldPreview(now: float) {
     NextPreviewTime = now + 0.1
     YieldMineSelection.Clear()
@@ -1412,6 +1475,9 @@ private fn OnDayStart(day: int) {
 on ReceiveTick(dt: float) {
     if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
         return
+    }
+    if StartMiningClear && !KismetSystemLibrary.IsValid(HandledMineTool) {
+        CheckMiningView()
     }
     if PendingFillCells.Length() > 0 {
         ApplyPendingFillCells()

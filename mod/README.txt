@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.8
+Whisker All-In-One Tweaks v1.1.9
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -8,6 +8,11 @@ Features:
 - Direct whisker stat changes without the repeated world-effect notification
 - Live multipliers saved per colony (ModAPI WriteModSaveData) and cleanly restored on map exit
 - Harvest speeds, yields, fill speed, stone per block, tool wear, industry and research preview while dragging and apply on release.
+
+Mining view:
+The Mine Tool opens with None selected so the terrain keeps its normal colors.
+Select All Ores or a specific ore to enable the survey view until you close the tool.
+To restore the game's default, choose All Ores in Settings > Mods > Whisker All-In-One - Starting ore highlight.
 
 Sliders:
 [WHISKERS]

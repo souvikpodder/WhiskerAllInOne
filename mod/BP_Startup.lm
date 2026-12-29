@@ -5,6 +5,9 @@ blueprint BP_Startup : Actor at /Game/Mods/WhiskerAllInOne/BP_Startup
 on ReceiveBeginPlay {
     let api = ModAPI.GetModAPI()
 
+    let miningViews: array<string> = ["None", "All Ores"]
+    api.RegisterModOptions("WhiskerAllInOne.MiningView", "Whisker All-In-One - Starting ore highlight", miningViews, "None", "None keeps normal terrain colors when you open the mining tool. All Ores restores the game's dark survey view. You can still choose any ore while mining.")
+
     let strs: map<name, string> = {
         "mod.whiskerallinone.title": "Whisker All-In-One",
         "mod.whiskerallinone.desc": "Active global whisker multipliers from Whisker All-In-One.",

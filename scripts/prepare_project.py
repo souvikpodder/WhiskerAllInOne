@@ -52,6 +52,16 @@ def expose_pins(objects):
         raise ValueError("Unexpected ladder release interface")
     release["function_flags"] += " | FUNC_BlueprintCallable"
 
+    # Let the tool handle the same selection as its own ore buttons. The
+    # native handler updates the selected button and the terrain together.
+    select = objects["/Script/ProjectArco.MineTool:HandleHudAction"]
+    action, result = select["properties"]
+    if (select["function_flags"] != "FUNC_Native | FUNC_Public"
+            or action.get("struct") != "/Script/ProjectArco.HudAction"
+            or result["type"] != "BoolProperty" or "CPF_ReturnParm" not in result["flags"]):
+        raise ValueError("Unexpected mining tool HUD action")
+    select["function_flags"] += " | FUNC_BlueprintCallable"
+
     # A normal climb ends on the tile center. Let the single-agent release use
     # those same XY coordinates without replacing the ladder's climber array.
     climber = objects["/Script/ProjectArco.AgentState_Climber"]

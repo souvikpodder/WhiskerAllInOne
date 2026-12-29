@@ -4,6 +4,12 @@ Open **Tweaks [F8]** or press **F8** in a colony to adjust 21 settings. Click th
 
 Use the mouse for the panel controls. Gameplay shortcuts stay active while the panel is open and after it closes, including **Space** to pause or resume with the default bindings.
 
+## Mining view
+
+Opening the Mine Tool selects **None** on the ore bar so terrain keeps its normal colors. Click **All Ores** or an individual ore to turn on the survey overlay for the rest of that session. Closing and reopening the tool uses your starting preference again.
+
+To restore the game's dark survey view on opening, choose **All Ores** under **Settings → Mods → Whisker All-In-One - Starting ore highlight**. This preference works independently of the F8 yield sliders. It leaves mining marks, hover amounts and drag selection available.
+
 ## Whiskers
 
 Movement, carry capacity, and productivity use each whisker's current characteristics and active global and personal bonuses. The debuff slider scales negative bonuses before applying the multipliers. For example, a whisker with 3 base carry slots and a +1 bonus can carry 8 items at 2×.
@@ -73,7 +79,7 @@ Run from this repository in PowerShell.
 
 The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`. Override them with `-ProjectDir` and `-UECmd`.
 
-Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes the required fields and the single-agent ladder exit function in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
+Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes the required fields, the single-agent ladder exit and the Mine Tool's HUD action in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
 The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. Ladder tests check exit timing in both directions, queued whiskers and animation cleanup. The modkit has no native colony simulation. Before publishing, compare a single climb at 1× and 21× in the game, check that the whisker continues its job, and verify the HUD, day changes, new arrivals, education, research costs and save/reload.
 
