@@ -82,7 +82,8 @@ state = get(agent, "m_state")
 run = mod.call_method
 run("InitDefaultSettings")
 settings = get(mod, "Settings")
-assert len(settings) == 20
+assert len(settings) == 21
+assert settings["earthworksStonePerBlock"] == 5
 assert settings["earthworksStorage"] == 21
 
 # Exercise the panel's actual registrations with in-memory Slate controls.
@@ -109,6 +110,8 @@ for key, control in rows.items():
     low, high, step = 0.5, 21, 0.5
     if key == "earthworksStorage":
         low, high, step = 13, 233, 1
+    elif key == "earthworksStonePerBlock":
+        low, high, step = 1, 5, 1
     elif key in ("toolWear", "debuffScale"):
         low, high, step = 0, 2, 0.1
     slider = get(control, "ValueSlider")
@@ -119,16 +122,23 @@ for key, control in rows.items():
     control.call_method("HandleSliderChanged", args=(high + step,))
     if get(control, "DeferChange"):
         close(get(control, "PendingValue"), high)
-    if key == "earthworksSpeed":
+    if key in ("earthworksSpeed", "earthworksStonePerBlock"):
         assert get(control, "DeferChange")
-    expected = str(high) if key == "earthworksStorage" else f"{high:.1f}x"
+    expected = str(high) if key in ("earthworksStorage", "earthworksStonePerBlock") else f"{high:.1f}x"
     assert str(get(get(control, "ValueText"), "Text")) == expected, key
+    if key == "earthworksStonePerBlock":
+        control.call_method("HandleSliderChanged", args=(2.1,))
+        close(get(control, "PendingValue"), 2)
+        control.call_method("HandleSliderChanged", args=(0.0,))
+        close(get(control, "PendingValue"), 1)
+        assert str(get(get(control, "ValueText"), "Text")) == "1"
     control.call_method("EndSliderDrag")
+    control.call_method("SetDisplayValue", args=(float(low),))
     control.call_method("HandleResetClicked")
     close(get(slider, "Value"), settings[key])
-    expected = "Auto" if key == "earthworksStorage" else "1.0x"
+    expected = {"earthworksStorage": "Auto", "earthworksStonePerBlock": "5"}.get(key, "1.0x")
     assert str(get(get(control, "ValueText"), "Text")) == expected, key
-u.log("WWTEST all 20 compiled panel rows, ranges, labels and resets passed")
+u.log("WWTEST all 21 compiled panel rows, ranges, labels and resets passed")
 
 
 def expect_stats(speed, capacity, work):
@@ -214,6 +224,42 @@ run("ApplyCategory", args=("earthworksSpeed",))
 close(get(replacement, "workTimePerCycle"), 10 / 21)
 close(get(cell, "workTimePerCycle"), 14 / 21)
 u.log("WWTEST earthworks passed")
+
+# Stone cost controls the number of work cycles, independently of worker
+# timing and camp capacity. A surface marker can inherit a parent's settings.
+cost_key = "earthworksStonePerBlock"
+topper = u.new_object(fill_kind)
+put(topper, "m_isTopperCell", True)
+put(topper, "nCyclesRequired", 1)
+fill_cells.add(topper)
+short_block = u.new_object(fill_kind)
+put(short_block, "nCyclesRequired", 3)
+fill_cells.add(short_block)
+for cost in (1, 2, 4, 3, 5):
+    settings[cost_key] = float(cost)
+    run("ApplyCategory", args=(cost_key,))
+    close(get(cell, "nCyclesRequired"), cost)
+    close(get(replacement, "nCyclesRequired"), cost)
+    close(get(replacement, "workTimePerCycle"), 10 / 21)
+    close(get(topper, "nCyclesRequired"), 1)
+    close(get(short_block, "nCyclesRequired"), min(3, cost))
+    close(get(get(stock, "Slots")["stone"], "capacity"), 21)
+settings["earthworksSpeed"] = 1.0
+settings[cost_key] = 1.0
+run("ApplyEarthworks")
+close(get(cell, "workTimePerCycle"), 14)
+close(get(cell, "nCyclesRequired"), 1)
+new_fill = u.new_object(fill_kind)
+put(new_fill, "nCyclesRequired", 5)
+fill_cells.discard(replacement)
+fill_cells.add(new_fill)
+run("RefreshFillCells")
+close(get(new_fill, "nCyclesRequired"), 1)
+settings["earthworksSpeed"] = 21.0
+run("ApplyCategory", args=("earthworksSpeed",))
+close(get(new_fill, "nCyclesRequired"), 1)
+close(get(cell, "workTimePerCycle"), 14 / 21)
+u.log("WWTEST stone per block range, replacement, toppers, speed and camp independence passed")
 
 industry = cdo("Industry")
 get(world, "industries_components").add(industry)
@@ -301,6 +347,10 @@ close(get(chop, "nReturnedOnChop"), 2)
 close(get(cell, "workTimePerCycle"), 14)
 close(get(replacement, "workTimePerCycle"), 10)
 assert not len(get(mod, "KnownFillCells"))
+assert not len(get(mod, "OrigFillCycles"))
+close(get(new_fill, "nCyclesRequired"), 5)
+close(get(cell, "nCyclesRequired"), 5)
+close(get(short_block, "nCyclesRequired"), 3)
 close(get(ladder, "ladderSpeedMult"), 1.0)
 close(get(slide, "m_maxSpeed"), 210)
 close(get(elevator, "m_platformMaxSpeed"), 120)
@@ -810,3 +860,62 @@ for crafting, science, study in ((2.0, 3.0, 19.5), (0.5, 21.0, 0.5), (1.0, 1.0, 
     for key in education:
         close(run("EducationDuration", args=(tunes[key],)), max(1, tunes[key] / study))
 u.log(f"WWTEST mounted data: {len(recipes)} recipes, {len(costs)} unlocks, {len(education)} education rows passed")
+
+# Pass actual block progress through the game's Blueprint event, then run
+# the mod on a component owned by the same in-memory actor.
+fill_path = "/Game/GridActors/TerraformCell.TerraformCell_C"
+fill_actor = cdo(fill_path)
+rock = fill_actor.get_component_by_class(u.StaticMeshComponent)
+if rock is None:
+    rock = u.new_object(u.StaticMeshComponent, outer=fill_actor)
+fill_target = u.new_object(fill_kind, outer=fill_actor)
+fill_template = u.find_object(None, fill_path + ":TerraformCell_GEN_VARIABLE")
+close(get(fill_template, "nCyclesRequired"), 5)
+close(get(fill_template, "workTimePerCycle"), 10)
+assert fill_actor.get_component_by_class(u.StaticMeshComponent) == rock
+library.call_method("SetObjectPropertyByName", args=(fill_actor, "rock", rock))
+progress_event = ("BndEvt__TerraformCell_TerraformCell_K2Node_ComponentBoundEvent_0_"
+                  "TerraformCellStateChange__DelegateSignature")
+for completed in range(5):
+    fill_actor.call_method(progress_event, args=(completed / 5,))
+    assert get(rock, "bHiddenInGame") == (completed == 0)
+    close(get(rock, "RelativeScale3D").z, completed / 5)
+    for target in (1, 3, 2, 5):
+        run("ApplyFillCost", args=(fill_target, target))
+        current = get(fill_target, "nCyclesRequired")
+        close(current, max(completed + 1, target))
+        close(get(rock, "RelativeScale3D").z, completed / current)
+u.log("WWTEST actual TerraformCell progress, partially filled blocks and repeated stone cost changes passed")
+
+# A large live edit should take bounded steps and allow an immediate second
+# change or reset. Cells removed between steps should never be touched.
+library.call_method("SetBoolPropertyByName", args=(mod, "IsReady", True))
+fill_cells.clear()
+batch = [u.new_object(fill_kind) for _ in range(150)]
+for item in batch:
+    put(item, "nCyclesRequired", 5)
+    fill_cells.add(item)
+settings[cost_key] = 1.0
+run("ApplyEarthworks")
+pending_fills = get(mod, "PendingFillCells")
+assert len(pending_fills) == 86
+assert sum(get(item, "nCyclesRequired") == 1 for item in batch) == 64
+settings[cost_key] = 3.0
+run("ApplyEarthworks")
+assert len(pending_fills) == 86
+removed = pending_fills[0]
+before = get(removed, "nCyclesRequired")
+fill_cells.discard(removed)
+run("ApplyPendingFillCells")
+assert len(pending_fills) == 22
+run("ApplyPendingFillCells")
+assert get(removed, "nCyclesRequired") == before
+assert all(get(item, "nCyclesRequired") == 3 for item in fill_cells)
+settings[cost_key] = 5.0
+run("ApplyEarthworks")
+run("ApplyPendingFillCells")
+run("ApplyPendingFillCells")
+assert all(get(item, "nCyclesRequired") == 5 for item in fill_cells)
+assert not len(pending_fills) and not len(get(mod, "KnownFillCells"))
+assert not len(get(mod, "OrigFillCycles"))
+u.log("WWTEST Earthworks live batching, superseded edits, removals and reset passed")

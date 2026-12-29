@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.7
+Whisker All-In-One Tweaks v1.1.8
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -7,7 +7,7 @@ Features:
 - Draggable floating configuration menu styled to match Whiskerwood
 - Direct whisker stat changes without the repeated world-effect notification
 - Live multipliers saved per colony (ModAPI WriteModSaveData) and cleanly restored on map exit
-- Harvest speeds, yields, fill speed, tool wear, industry and research preview while dragging and apply on release.
+- Harvest speeds, yields, fill speed, stone per block, tool wear, industry and research preview while dragging and apply on release.
 
 Sliders:
 [WHISKERS]
@@ -37,6 +37,10 @@ Sliders:
   Reset yields to 1x and save before removing the mod to restore supplies.
 - Earthworks Fill Speed: 0.5x - 21.0x (default 1.0x)
   Applies when a worker starts a fill cycle. Stone deliveries and travel take their usual time.
+- Earthworks Stone per Block: 1 - 5 (default 5)
+  Set to 1 for one stone and one work cycle per normal block.
+  Partial blocks keep at least one finishing cycle. Deliveries already made are not refunded.
+  Large selections update in batches after you release the slider.
 - Earthworks Stone Storage: 13 - 233 (21 selects Auto to restore each camp's original capacity)
   Reducing capacity protects stored stone and incoming deliveries.
 

@@ -1,6 +1,6 @@
 # Whisker All-In-One Tweaks
 
-Open **Tweaks [F8]** or press **F8** in a colony to adjust 20 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
+Open **Tweaks [F8]** or press **F8** in a colony to adjust 21 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
 Use the mouse for the panel controls. Gameplay shortcuts stay active while the panel is open and after it closes, including **Space** to pause or resume with the default bindings.
 
@@ -18,6 +18,7 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 | Whiskers | Debuff Penalty Scale | 0×–2× |
 | Crops & Farming | Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed | 0.5×–21× |
 | Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore & Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
+| Forestry, Mining & Earthworks | Earthworks Stone per Block | 1–5, default **5** |
 | Forestry, Mining & Earthworks | Earthworks Stone Storage | 13–233, with 21 selecting **Auto** |
 | Industry, Research & Transport | Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, Ladder, Stair & Transport | 0.5×–21× |
 | Industry, Research & Transport | Tool Wear Rate | 0×–2× |
@@ -30,7 +31,13 @@ Tool wear affects harvesting and industry. The two research recipes use the rese
 
 Tree Cutting Speed applies to woodcutting. Wild berries and flax keep their normal harvesting times. Planted trees grow as farm crops. Stone Mining Speed controls plain stone, while Ore Mining Speed controls deposits such as iron, coal and gold. Moving or resetting these sliders keeps the fraction of work left in the current cycle.
 
-Earthworks Fill Speed changes the duration assigned when a worker begins a fill cycle. Industry and science production also pick up new durations on the next cycle. Travel, deliveries and the number of fill cycles still affect total job time.
+Industry and science production pick up new durations on the next cycle.
+
+### Earthworks
+
+**Earthworks Stone per Block** sets the number of stone and work cycles a normal block needs. Choose **1** to finish a fresh block in one cycle. The default **5** restores the original requirement. The setting applies to existing orders and new placements. A partially filled block keeps at least one finishing cycle. Changing the cost leaves stone already delivered and deliveries in transit under game control.
+
+**Earthworks Fill Speed** changes the duration assigned when a worker begins each cycle. **Earthworks Stone Storage** changes the camp's capacity. Travel and stone delivery still take time.
 
 ### Harvest and mining yields
 
@@ -50,7 +57,7 @@ Patch 35 advances climbers at a fixed rate. The mod measures each active whisker
 
 The mod checks for new harvesting and transport components once a second while their respective tweaks are active. Resetting harvesting speeds, yields and tool wear stops the harvesting scan. Removing a mining target or switching a ladder between idle and busy leaves the other components alone. Large batches of new mining targets and selection previews are each processed up to 32 per frame. The preview also works while paused.
 
-Harvesting speeds, yields, fill speed, tool wear, industry and research preview while dragging and apply on release. While fill speed is active, each routine check updates only newly registered fill cells. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain without rewriting static tables.
+Harvesting speeds, yields, fill speed, stone per block, tool wear, industry and research preview while dragging and apply on release. Large Earthworks adjustments run in batches of 64 cells, including while paused. While either fill setting is active, each routine check picks up newly registered fill cells. A population pass shares one snapshot of colony bonuses. Day changes refresh terrain without rewriting static tables.
 
 ## Build and test
 

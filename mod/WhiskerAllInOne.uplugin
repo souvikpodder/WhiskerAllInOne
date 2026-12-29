@@ -1,7 +1,7 @@
 {
 	"Name": "Whisker All-In-One Tweaks",
 	"Description": "Floating in-game-styled live multiplier menu ([F8] or HUD button) for whisker speed, carry capacity, work productivity, debuffs, crops & soil recovery, tree cutting, stone/ore mining, wood & ore/stone yields, farm rock clearing, earthworks fill speed and stone storage, industry, research, education, ladders/stairs/slides/elevators, and tool wear.",
-	"Version": "1.1.7",
+	"Version": "1.1.8",
 	"CreatedBy": "souvikpodder",
 	"EngineVersion": "5.8"
 }

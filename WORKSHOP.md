@@ -37,7 +37,7 @@ Toggle the panel anytime with [b]F8[/b] or the [b]Tweaks [F8][/b] button in the 
 [*][b]Per-row Rst[/b], [b]per-category Reset[/b], and global [b]Reset All[/b] buttons.
 [*][b]Whiskers:[/b] Movement Speed, Carry Bonus Multiplier, Work Productivity, Debuff Penalty Scale (`0.0x - 2.0x`).
 [*][b]Crops & Farming:[/b] Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed.
-[*][b]Forestry, Mining & Earthworks:[/b] Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, separate [b]Wood Drop Yield[/b] and [b]Ore & Stone Drop Yield[/b], Earthworks Fill Speed, Earthworks Stone Storage.
+[*][b]Forestry, Mining & Earthworks[/b] includes Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, separate [b]Wood Drop Yield[/b] and [b]Ore & Stone Drop Yield[/b], Earthworks Fill Speed, Earthworks Stone per Block (1–5), and Earthworks Stone Storage.
 [*][b]Industry, Research & Transport:[/b] Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, [b]Ladder, Stair & Transport[/b] (speeds up mining shaft ladders, stairs, slides, and elevators), Tool Wear Rate (`0.0x - 2.0x`).
 [/list]
 

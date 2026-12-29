@@ -40,6 +40,7 @@ var FarmYieldApplied: float = 1.0
 var KnownLadders: set<Ladder>
 var KnownStairs: set<Stairs>
 var KnownFillCells: set<TerraformCell>
+var PendingFillCells: array<TerraformCell>
 var RockAccum: float = 0.0
 
 var Sys: ArcoSystems
@@ -77,6 +78,7 @@ var LoggedClimbExit: bool = false
 var LoggedClimbFailure: bool = false
 var OrigStairSpeed: map<Stairs, float>
 var OrigTerraformWorkTime: map<TerraformCell, float>
+var OrigFillCycles: map<TerraformCell, int>
 var OrigStorage: map<TerraformCamp, int>
 var OrigIndustryWear: map<Industry, float>
 var ScaledRecipes: map<Industry, name>
@@ -114,6 +116,7 @@ private fn InitDefaultSettings() {
     Settings.Add("woodYield", 1.0)
     Settings.Add("oreYield", 1.0)
     Settings.Add("earthworksSpeed", 1.0)
+    Settings.Add("earthworksStonePerBlock", 5.0)
     Settings.Add("earthworksStorage", 21.0)
     Settings.Add("industrySpeed", 1.0)
     Settings.Add("researchSpeed", 1.0)
@@ -211,6 +214,8 @@ private fn LoadSavedSettings() {
             let v = float(raw)
             if key == "earthworksStorage" {
                 v = KismetMathLibrary.FClamp(v, 13.0, 233.0)
+            } else if key == "earthworksStonePerBlock" {
+                v = float(KismetMathLibrary.Clamp(KismetMathLibrary.Round(v), 1, 5))
             } else if key == "debuffScale" || key == "toolWear" {
                 v = KismetMathLibrary.FClamp(v, 0.0, 2.0)
             } else {
@@ -256,6 +261,7 @@ private fn OnCategoryReset(category: string) {
         ResetKey("woodYield", 1.0)
         ResetKey("oreYield", 1.0)
         ResetKey("earthworksSpeed", 1.0)
+        ResetKey("earthworksStonePerBlock", 5.0)
         ResetKey("earthworksStorage", 21.0)
         ApplyChoppables()
         ApplyEarthworks()
@@ -405,7 +411,7 @@ private fn ApplyCategory(key: string) {
         if key == "toolWear" {
             ApplyIndustryComponents()
         }
-    } else if key == "earthworksSpeed" {
+    } else if key == "earthworksSpeed" || key == "earthworksStonePerBlock" {
         ApplyEarthworks()
     } else if key == "earthworksStorage" {
         ApplyStoneStorage()
@@ -990,8 +996,59 @@ private fn ApplyPendingChops() {
     }
 }
 
-private fn ApplyFillCell(tc: TerraformCell, mult: float) {
-    if !KismetSystemLibrary.IsValid(tc) || tc.workTimePerCycle <= 0.0 {
+// A normal block needs one stone per cycle. The separate surface marker
+// passes deliveries down the column and must keep its own stockpile.
+private fn ApplyFillCost(tc: TerraformCell, stones: int) {
+    let current = tc.nCyclesRequired
+    if tc.m_isTopperCell || current <= 0 {
+        return
+    }
+    let original = if OrigFillCycles.Contains(tc) { OrigFillCycles[tc] } else { current }
+    let target = if stones == 5 { original } else { KismetMathLibrary.Min(original, stones) }
+    if current == target {
+        return
+    }
+    let owner = tc.GetOwner()
+    if KismetSystemLibrary.IsValid(owner) {
+        let rock = cast(owner.GetComponentByClass(StaticMeshComponent), StaticMeshComponent)
+        if !KismetSystemLibrary.IsValid(rock) && target < current {
+            return
+        }
+        if KismetSystemLibrary.IsValid(rock) && !rock.bHiddenInGame {
+            target = AdjustFillProgress(rock, current, target)
+        }
+    }
+    if current != target {
+        OrigFillCycles.Add(tc, original)
+        tc.nCyclesRequired = target
+    }
+}
+
+// TerraformCell's progress event writes the work fraction to the rock's Z
+// scale, including on reload. Completion runs only at the end of a cycle.
+// Keep a final cycle and rebase the fraction for subsequent slider edits.
+private fn AdjustFillProgress(rock: StaticMeshComponent, current: int, requested: int) -> int {
+    let scale = rock.RelativeScale3D
+    let done = scale.Z * float(current)
+    let target = requested
+    if target < current {
+        let minimum = KismetMathLibrary.FCeil(done - 0.0001) + 1
+        target = KismetMathLibrary.Min(current, KismetMathLibrary.Max(target, minimum))
+    }
+    if target != current && done > 0.0 {
+        rock.SetRelativeScale3D(Vector(X: scale.X, Y: scale.Y, Z: done / float(target)))
+    }
+    return target
+}
+
+private fn ApplyFillCell(tc: TerraformCell, mult: float, stones: int) {
+    if !KismetSystemLibrary.IsValid(tc) {
+        return
+    }
+    if stones != 5 || OrigFillCycles.Length() > 0 {
+        ApplyFillCost(tc, stones)
+    }
+    if (mult == 1.0 && !OrigTerraformWorkTime.Contains(tc)) || tc.workTimePerCycle <= 0.0 {
         return
     }
     if !OrigTerraformWorkTime.Contains(tc) {
@@ -1013,29 +1070,70 @@ private fn ApplyEarthworks() {
         return
     }
     ApplyStoneStorage()
+    // A second edit replaces any unfinished pass, including a pending reset.
+    PendingFillCells.Clear()
     let fillMult = Settings["earthworksSpeed"]
-    if fillMult == 1.0 && OrigTerraformWorkTime.Length() == 0 {
+    let stones = KismetMathLibrary.Round(Settings["earthworksStonePerBlock"])
+    if fillMult == 1.0 && stones == 5 && OrigTerraformWorkTime.Length() == 0 && OrigFillCycles.Length() == 0 {
+        KnownFillCells.Clear()
         return
     }
     KnownFillCells = Sys.m_worldMeta.m_terraformCells
-    for tc in KnownFillCells {
-        ApplyFillCell(tc, fillMult)
+    if IsReady && KnownFillCells.Length() > 64 {
+        PendingFillCells = KnownFillCells.ToArray().Result
+        ApplyPendingFillCells()
+    } else {
+        // Finish before the colony starts simulating a loaded save.
+        for tc in KnownFillCells {
+            ApplyFillCell(tc, fillMult, stones)
+        }
+        FinishFillChanges(fillMult, stones)
+    }
+}
+
+private fn FinishFillChanges(fillMult: float, stones: int) {
+    if fillMult == 1.0 && stones == 5 {
+        KnownFillCells.Clear()
     }
     if fillMult == 1.0 {
-        KnownFillCells.Clear()
         OrigTerraformWorkTime.Clear()
+    }
+    if stones == 5 {
+        OrigFillCycles.Clear()
+    }
+}
+
+private fn ApplyPendingFillCells() {
+    let mult = Settings["earthworksSpeed"]
+    let stones = KismetMathLibrary.Round(Settings["earthworksStonePerBlock"])
+    let count = KismetMathLibrary.Min(64, PendingFillCells.Length())
+    for i in 1..count {
+        let last = PendingFillCells.Length() - 1
+        let tc = PendingFillCells[last]
+        if Sys.m_worldMeta.m_terraformCells.Contains(tc) {
+            ApplyFillCell(tc, mult, stones)
+        }
+        PendingFillCells.Remove(last)
+    }
+    if PendingFillCells.Length() == 0 {
+        FinishFillChanges(mult, stones)
     }
 }
 
 private fn RefreshFillCells() {
     let mult = Settings["earthworksSpeed"]
-    if mult != 1.0 {
+    let stones = KismetMathLibrary.Round(Settings["earthworksStonePerBlock"])
+    if mult != 1.0 || stones != 5 {
         let added = Sys.m_worldMeta.m_terraformCells.Difference(KnownFillCells).Result
         if added.Length() > 0 || KnownFillCells.Length() != Sys.m_worldMeta.m_terraformCells.Length() {
             KnownFillCells = Sys.m_worldMeta.m_terraformCells
         }
-        for tc in added {
-            ApplyFillCell(tc, mult)
+        if added.Length() > 64 || (added.Length() > 0 && PendingFillCells.Length() > 0) {
+            PendingFillCells.Append(added.ToArray().Result)
+        } else {
+            for tc in added {
+                ApplyFillCell(tc, mult, stones)
+            }
         }
     }
 }
@@ -1315,6 +1413,9 @@ on ReceiveTick(dt: float) {
     if !IsReady || !KismetSystemLibrary.IsValid(Sys) {
         return
     }
+    if PendingFillCells.Length() > 0 {
+        ApplyPendingFillCells()
+    }
     // The player can inspect a mining selection while the colony is paused.
     if WatchYields && KismetSystemLibrary.IsValid(YieldAPI) {
         let now = GameplayStatics.GetRealTimeSeconds()
@@ -1482,6 +1583,11 @@ private fn RestoreAll() {
     for tc, origWt in OrigTerraformWorkTime {
         if KismetSystemLibrary.IsValid(tc) {
             tc.workTimePerCycle = origWt
+        }
+    }
+    for tc, origCycles in OrigFillCycles {
+        if KismetSystemLibrary.IsValid(tc) {
+            tc.nCyclesRequired = origCycles
         }
     }
     for l, origSpd in OrigLadderSpeed {
