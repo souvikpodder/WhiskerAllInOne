@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.10
+Whisker All-In-One Tweaks v1.1.11
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -59,6 +59,7 @@ Sliders:
   Speeds up science production and reduces unlock costs, including the selected technology.
 - Education / Guild Speed: 0.5x - 21.0x (default 1.0x)
 - Ladder, Stair & Transport: 0.5x - 21.0x (default 1.0x) - mining ladders, stairs, slides, elevators
+- Naval Travel Speed: 0.5x - 21.0x (default 1.0x) - raft shuttles and player ships. Dock timers stay unchanged.
 - Tool Wear Rate: 0.0x - 2.0x (default 1.0x), for harvesting and industry
 
 Per-row Rst, per-category Reset, and global Reset All buttons are included.

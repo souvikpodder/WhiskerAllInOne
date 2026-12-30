@@ -102,7 +102,7 @@ state = get(agent, "m_state")
 run = mod.call_method
 run("InitDefaultSettings")
 settings = get(mod, "Settings")
-assert len(settings) == 22
+assert len(settings) == 23
 assert settings["earthworksStonePerBlock"] == 5
 assert settings["earthworksStorage"] == 21
 
@@ -158,7 +158,7 @@ for key, control in rows.items():
     close(get(slider, "Value"), settings[key])
     expected = {"earthworksStorage": "Auto", "earthworksStonePerBlock": "5"}.get(key, "1.0x")
     assert str(get(get(control, "ValueText"), "Text")) == expected, key
-u.log("WWTEST all 22 compiled panel rows, ranges, labels and resets passed")
+u.log("WWTEST all 23 compiled panel rows, ranges, labels and resets passed")
 
 
 def expect_stats(speed, capacity, work):
@@ -380,6 +380,55 @@ close(get(elevator, "m_platformAccel"), 50)
 close(get(recipe, "baseRecipeTime"), 144)
 close(get(industry, "m_baseToolWear"), 0.02)
 u.log("WWTEST transport and reset passed")
+
+routes = cdo("RaftRouteAssignments")
+raft = cdo("RaftShuttle")
+navy = cdo("NavySystem")
+ocean = cdo("/Script/NauticalKit.NauticalOcean")
+ship = cdo("/Script/NauticalKit.NauticalShip")
+island = cdo("/Script/NauticalKit.NauticalIsland")
+for owner, prop, obj in [(systems, "m_raftRouteAssignments", routes),
+                         (systems, "m_navySystem", navy), (navy, "ocean", ocean),
+                         (ship, "owningIsland", island)]:
+    library.call_method("SetObjectPropertyByName", args=(owner, prop, obj))
+get(routes, "allShuttles").add(raft)
+get(get(ocean, "State"), "ships")[11] = ship
+get(island, "State").import_text("(faction=Player)")
+for key, value in [("m_maxSpeed", 100), ("m_accel", 40), ("m_brakeAccel", 60)]:
+    put(raft, key, float(value))
+get(ship, "config").import_text("(moveSpeedMax=90,Acceleration=35,rotateSpeed=15)")
+
+
+def check_naval(r, s):
+    close(get(raft, "m_maxSpeed"), 100 * r)
+    close(get(raft, "m_accel"), 40 * r)
+    close(get(raft, "m_brakeAccel"), 60 * r)
+    cfg = get(ship, "config")
+    close(get(cfg, "moveSpeedMax"), 90 * s)
+    close(get(cfg, "Acceleration"), 35 * s)
+    close(get(cfg, "rotateSpeed"), 15)
+
+
+settings["transportSpeed"] = 4.0
+run("ApplyTransport")
+check_naval(1, 1)
+settings["transportSpeed"] = 1.0
+run("ApplyTransport")
+for factor in (4.0, 21.0, 0.5, 1.0, 3.0):
+    settings["navalSpeed"] = factor
+    run("ApplyCategory", args=("navalSpeed",))
+    run("RefreshNaval", args=(True,))
+    check_naval(factor, factor)
+get(island, "State").import_text("(faction=Pirate)")
+run("RefreshNaval", args=(True,))
+check_naval(3, 1)
+get(island, "State").import_text("(faction=Player)")
+run("RefreshNaval", args=(True,))
+check_naval(3, 3)
+run("InitDefaultSettings")
+run("RefreshNaval", args=(False,))
+check_naval(1, 1)
+u.log("WWTEST naval speed, ownership, independent transport and reset passed")
 
 # The editor has no native ladder movement. Feed simulated positions into the
 # compiled tick's collection step and check exactly which exits it requests.

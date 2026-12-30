@@ -2,9 +2,11 @@
 
 # Whisker Tweaks
 
+**New in 1.1.11** — Set Naval Travel Speed independently for rafts and player-owned ships. Existing colonies start at 1×.
+
 Whisker Tweaks appears in the mod list as **Whisker All-In-One Tweaks**. It works without UE4SS.
 
-Open **Tweaks [F8]** or press **F8** in a colony to adjust 22 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
+Open **Tweaks [F8]** or press **F8** in a colony to adjust 23 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
 Drag the **Tweaks [F8]** button with the left mouse button to move it anywhere on screen. Release to save its position for this colony. A click opens or closes the panel. Drag the panel's title bar to move it independently.
 
@@ -46,7 +48,7 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 | Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore Drop Yield, Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
 | Forestry, Mining & Earthworks | Earthworks Stone per Block | 1–5, default **5** |
 | Forestry, Mining & Earthworks | Earthworks Stone Storage | 13–233, with 21 selecting **Auto** |
-| Industry, Research & Transport | Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, Ladder, Stair & Transport | 0.5×–21× |
+| Industry, Research & Transport | Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, Ladder, Stair & Transport, Naval Travel Speed | 0.5×–21× |
 | Industry, Research & Transport | Tool Wear Rate | 0×–2× |
 
 Multipliers default to 1×. **Auto** leaves storage under the game's control or restores the capacity captured before the first adjustment. Lowering the limit preserves stored stone and reserved deliveries. The cap falls as the camp empties. If Groundworks+ controls this setting, leave it on Auto here.
@@ -74,6 +76,8 @@ Industry and science production pick up new durations on the next cycle.
 Wild resources and deposits hold whole units, capped at 255 by the game. The mod tracks adjusted cells in the colony's mod save data to avoid multiplying a saved amount again. Resetting a yield restores the unscaled share remaining. To remove the mod, first reset yields to 1× and save the colony.
 
 ### Mining ladders
+
+**Naval Travel Speed** defaults to 1×. It scales the speed cap and acceleration of raft shuttles and player-owned ships, plus raft braking. It leaves dock waits, loading, policy bonuses and other factions alone. A 2× setting won’t necessarily halve the whole journey. New vessels are checked once a second while the setting is active.
 
 Above 1×, **Ladder, Stair & Transport** speeds up both ascent and descent. At 0.5×, the delay between entries doubles and climbing stays at normal speed.
 

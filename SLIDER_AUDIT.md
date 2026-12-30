@@ -1,6 +1,6 @@
-# Slider checks for All-In-One 1.1.10
+# Slider checks for All-In-One 1.1.11
 
-Checked against Whiskerwood 0.7.216.0. The editor tests construct the compiled panel, check the 22 setting keys and their ranges, and exercise dragging and row resets. They also run the compiled effect functions on in-memory objects. The mining, Earthworks and plant tests use game templates. Production, research and education calculations use the shipped tables.
+Checked against Whiskerwood 0.7.216.0. The editor tests construct the compiled panel, check the 23 setting keys and their ranges, and exercise dragging and row resets. They also run the compiled effect functions on in-memory objects. The mining, Earthworks and plant tests use game templates. Production, research and education calculations use the shipped tables.
 
 The editor has no running colony. These checks establish which values change. Actual completion times also depend on worker productivity, the simulation tick, travel, queues, tools and supplies. The tests do not simulate mouse input, live ModAPI writes, or an entire save and reload.
 
@@ -26,6 +26,7 @@ The editor has no running colony. These checks establish which values change. Ac
 | Industry / Crafting Speed | Shortens ordinary recipe durations, including the copy held by each factory. | Next cycle. Recipe times round to whole units with a minimum of one for positive durations. |
 | Research Speed / Cost | Shortens both science recipes and reduces unlock costs. Updates the selected technology's target. | Keeps accumulated progress. The game supplies the difficulty adjustment. |
 | Education / Guild Speed | Shortens the seven education durations in SystemTunes. | Verified the table keys and arithmetic. Graduation in a running school still needs live confirmation. |
+| Naval Travel Speed | Scales raft speed, acceleration and braking and player ship speed and acceleration. Checks ownership changes and resets. | Time actual crossings and check docking at high multipliers in a live colony before release. |
 | Ladder, Stair & Transport | Changes ladder spacing and accelerated exit timing, stair speed, and slide and elevator speed and acceleration. | At 0.5×, ladder entries are spaced farther apart and climbing itself stays at normal speed. |
 | Tool Wear Rate | Scales wear on harvesting and factory components. | Includes mining and woodcutting. Does not change durability already spent. |
 

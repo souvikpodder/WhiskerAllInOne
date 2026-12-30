@@ -86,6 +86,7 @@ widget Frame: Border(Background: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedB
                 widget RowResearchSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
                 widget RowEducationSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
                 widget RowTransportSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
+                widget RowNavalSpeed: WBP_MultiplierRow slot(Padding: Margin(Bottom: 5, Right: 8))
                 widget RowToolWear: WBP_MultiplierRow slot(Padding: Margin(Bottom: 4, Right: 8))
             }
         }
@@ -123,6 +124,7 @@ on Construct {
     RegisterRow("industrySpeed", RowIndustrySpeed, "Industry / Crafting Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("researchSpeed", RowResearchSpeed, "Research Speed / Cost", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("educationSpeed", RowEducationSpeed, "Education / Guild Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
+    RegisterRow("navalSpeed", RowNavalSpeed, "Naval Travel Speed", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("transportSpeed", RowTransportSpeed, "Ladder, Stair & Transport", 0.5, 21.0, 0.5, 1.0, 1.0, false, "x")
     RegisterRow("toolWear", RowToolWear, "Tool Wear Rate", 0.0, 2.0, 0.1, 1.0, 1.0, false, "x")
 }

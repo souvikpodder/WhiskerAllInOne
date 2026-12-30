@@ -71,6 +71,8 @@ var OrigChopTime: map<Choppable, float>
 var OrigOreChopTimes: map<string, float>
 var OrigChopYield: map<Choppable, int>
 var OrigChopWear: map<Choppable, float>
+var RaftBase: map<RaftShuttle, Vector>
+var ShipBase: map<NauticalShip, Vector2D>
 var OrigSlideSpeed: map<Slide, float>
 var OrigSlideAccel: map<Slide, float>
 var OrigElevSpeed: map<Elevator, float>
@@ -129,6 +131,7 @@ private fn InitDefaultSettings() {
     Settings.Add("researchSpeed", 1.0)
     Settings.Add("educationSpeed", 1.0)
     Settings.Add("transportSpeed", 1.0)
+    Settings.Add("navalSpeed", 1.0)
     Settings.Add("toolWear", 1.0)
 }
 
@@ -291,6 +294,8 @@ private fn OnCategoryReset(category: string) {
         ResetKey("researchSpeed", 1.0)
         ResetKey("educationSpeed", 1.0)
         ResetKey("transportSpeed", 1.0)
+        ResetKey("navalSpeed", 1.0)
+        RefreshNaval(false)
         ResetKey("toolWear", 1.0)
         ApplyIndustryAndResearch(true)
         ApplyEducation()
@@ -417,6 +422,7 @@ private fn ApplyAllSettings() {
     ApplyIndustryAndResearch(true)
     ApplyEducation()
     ApplyTransport()
+    RefreshNaval(false)
 }
 
 private fn ApplyCategory(key: string) {
@@ -440,6 +446,8 @@ private fn ApplyCategory(key: string) {
         ApplyIndustryAndResearch(key == "researchSpeed")
     } else if key == "educationSpeed" {
         ApplyEducation()
+    } else if key == "navalSpeed" {
+        RefreshNaval(false)
     } else if key == "transportSpeed" {
         ApplyTransport()
     }
@@ -1427,6 +1435,61 @@ private fn UpdateLadderClimbs() {
     }
 }
 
+// Keep original motion parameters per vessel. The game owns current velocity,
+// policy bonuses, route choice, loading and departure timers.
+private fn RefreshNaval(onlyNew: bool) {
+    let mult = Settings["navalSpeed"]
+    for raft in RaftBase.Keys().Keys {
+        if !KismetSystemLibrary.IsValid(raft) {
+            RaftBase.Remove(raft)
+        } else if mult == 1.0 {
+            let orig = RaftBase[raft]
+            raft.m_maxSpeed = orig.X
+            raft.m_accel = orig.Y
+            raft.m_brakeAccel = orig.Z
+            RaftBase.Remove(raft)
+        }
+    }
+    for ship in ShipBase.Keys().Keys {
+        if !KismetSystemLibrary.IsValid(ship) {
+            ShipBase.Remove(ship)
+        } else if mult == 1.0 || !(KismetSystemLibrary.IsValid(ship.owningIsland) && ship.owningIsland.State.faction == "Player") {
+            let base = ShipBase[ship]
+            ship.config.moveSpeedMax = base.X
+            ship.config.Acceleration = base.Y
+            ShipBase.Remove(ship)
+        }
+    }
+    if mult == 1.0 || !KismetSystemLibrary.IsValid(Sys) {
+        return
+    }
+    if KismetSystemLibrary.IsValid(Sys.m_raftRouteAssignments) {
+        for shuttle in Sys.m_raftRouteAssignments.allShuttles {
+            if KismetSystemLibrary.IsValid(shuttle) && (!onlyNew || !RaftBase.Contains(shuttle)) {
+                if !RaftBase.Contains(shuttle) {
+                    RaftBase.Add(shuttle, Vector(X: shuttle.m_maxSpeed, Y: shuttle.m_accel, Z: shuttle.m_brakeAccel))
+                }
+                let motion = RaftBase[shuttle]
+                shuttle.m_maxSpeed = motion.X * mult
+                shuttle.m_accel = motion.Y * mult
+                shuttle.m_brakeAccel = motion.Z * mult
+            }
+        }
+    }
+    if KismetSystemLibrary.IsValid(Sys.m_navySystem) && KismetSystemLibrary.IsValid(Sys.m_navySystem.ocean) {
+        for id, vessel in Sys.m_navySystem.ocean.State.ships {
+            if KismetSystemLibrary.IsValid(vessel) && KismetSystemLibrary.IsValid(vessel.owningIsland) && vessel.owningIsland.State.faction == "Player" && (!onlyNew || !ShipBase.Contains(vessel)) {
+                if !ShipBase.Contains(vessel) {
+                    ShipBase.Add(vessel, Vector2D(X: vessel.config.moveSpeedMax, Y: vessel.config.Acceleration))
+                }
+                let speed = ShipBase[vessel]
+                vessel.config.moveSpeedMax = speed.X * mult
+                vessel.config.Acceleration = speed.Y * mult
+            }
+        }
+    }
+}
+
 private fn ApplyTransport() {
     RefreshTransport(false)
 }
@@ -1545,6 +1608,9 @@ on ReceiveTick(dt: float) {
         if Settings["transportSpeed"] != 1.0 {
             RefreshTransport(true)
         }
+        if Settings["navalSpeed"] != 1.0 {
+            RefreshNaval(true)
+        }
         RefreshFillCells()
         ApplyStoneStorage()
         if Settings["toolWear"] != 1.0 || Settings["industrySpeed"] != 1.0 || Settings["researchSpeed"] != 1.0 {
@@ -1614,6 +1680,7 @@ private fn RestoreAll() {
     IsReady = false
     ClearClimbOffsets()
     InitDefaultSettings()
+    RefreshNaval(false)
     if KismetSystemLibrary.IsValid(Sys) {
         RefreshYieldRecords()
         RescaleStandingCrops(1.0)
