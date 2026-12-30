@@ -7,12 +7,101 @@ var GoldColor: LinearColor = "#dfc07d"
 
 dispatcher Toggled()
 
+var Tracking: bool = false
+var Moved: bool = false
+var PressPoint: Vector2D
+var Origin: Vector2D
+var Preferred: Vector2D
+var ResizeDelay: float = 0.0
+
 widget ToggleButton: Button(IsFocusable: false, WidgetStyle: ButtonStyle(Normal: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#261d15e8"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#b59150ff"), Width: 1.5)), Hovered: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#3d2f21f5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.5)), Pressed: SlateBrush(DrawAs: ESlateBrushDrawType.RoundedBox, TintColor: SlateColor(SpecifiedColor: "#1b140ef5"), OutlineSettings: SlateBrushOutlineSettings(CornerRadii: Vector4(X: 4, Y: 4, Z: 4, W: 4), RoundingType: ESlateBrushRoundingType.FixedRadius, Color: SlateColor(SpecifiedColor: "#dfc07dff"), Width: 1.5)))) at 18 16 size 150 34 {
     widget ButtonLabel: TextBlock(Text: "Tweaks [F8]", Font: SlateFontInfo(FontObject: /Game/Assets/Fonts/Germania_One/GermaniaOne-Regular_Font.GermaniaOne-Regular_Font, Size: 14.0), ColorAndOpacity: SlateColor(SpecifiedColor: "#f0e2c6"), Justification: ETextJustify.Center) slot(HorizontalAlignment: EHorizontalAlignment.HAlign_Center, VerticalAlignment: EVerticalAlignment.VAlign_Center, Padding: Margin(Left: 8, Top: 4, Right: 8, Bottom: 4))
 }
 
 on Construct {
+    ToggleButton.OnPressed.bind(BeginMove)
+    ToggleButton.OnReleased.bind(EndMove)
     ToggleButton.OnClicked.bind(HandleClicked)
+    let api = ModAPI.GetModAPI()
+    let x = float(api.ReadModSaveData("WhiskerAllInOne", "hudX", "18"))
+    let y = float(api.ReadModSaveData("WhiskerAllInOne", "hudY", "16"))
+    Preferred = Vector2D(X: x, Y: y)
+    PlaceButton(Preferred)
+}
+
+private fn BeginMove() {
+    let slot = WidgetLayoutLibrary.SlotAsCanvasSlot(ToggleButton)
+    Moved = false
+    if KismetSystemLibrary.IsValid(slot) {
+        Origin = slot.GetPosition()
+        PressPoint = WidgetLayoutLibrary.GetMousePositionOnViewport()
+        Tracking = true
+    }
+}
+
+private fn DragPoint(mouse: Vector2D) -> Vector2D {
+    let dx = mouse.X - PressPoint.X
+    let dy = mouse.Y - PressPoint.Y
+    if dx * dx + dy * dy >= 36.0 {
+        Moved = true
+    }
+    return Vector2D(X: Origin.X + dx, Y: Origin.Y + dy)
+}
+
+private fn Constrain(point: Vector2D, size: Vector2D, bounds: Vector2D) -> Vector2D {
+    let x = KismetMathLibrary.FClamp(point.X, 0.0, KismetMathLibrary.FMax(0.0, bounds.X - size.X))
+    let y = KismetMathLibrary.FClamp(point.Y, 0.0, KismetMathLibrary.FMax(0.0, bounds.Y - size.Y))
+    return Vector2D(X: x, Y: y)
+}
+
+private fn PlaceButton(point: Vector2D) {
+    let slot = WidgetLayoutLibrary.SlotAsCanvasSlot(ToggleButton)
+    let dpi = WidgetLayoutLibrary.GetViewportScale()
+    let screen = WidgetLayoutLibrary.GetViewportSize()
+    if !KismetSystemLibrary.IsValid(slot) || dpi <= 0.0 || screen.X <= 0.0 || screen.Y <= 0.0 {
+        return
+    }
+    let bounds = Vector2D(X: screen.X / dpi, Y: screen.Y / dpi)
+    let pos = Constrain(point, slot.GetSize(), bounds)
+    if !KismetMathLibrary.EqualEqual_Vector2DVector2D(slot.GetPosition(), pos, 0.01) {
+        slot.SetPosition(pos)
+    }
+    if Tracking && Moved {
+        Preferred = pos
+    }
+}
+
+private fn TrackMouse() {
+    let point = DragPoint(WidgetLayoutLibrary.GetMousePositionOnViewport())
+    if Moved {
+        PlaceButton(point)
+    }
+}
+
+on Tick(myGeometry: Geometry, dt: float) {
+    if Tracking {
+        TrackMouse()
+        return
+    }
+    ResizeDelay -= dt
+    if ResizeDelay <= 0.0 {
+        ResizeDelay = 0.5
+        PlaceButton(Preferred)
+    }
+}
+
+private fn EndMove() {
+    if !Tracking {
+        return
+    }
+    // Sample again for quick drags that start and finish between ticks.
+    TrackMouse()
+    Tracking = false
+    if Moved {
+        let api = ModAPI.GetModAPI()
+        api.WriteModSaveData("WhiskerAllInOne", "hudX", string(Preferred.X))
+        api.WriteModSaveData("WhiskerAllInOne", "hudY", string(Preferred.Y))
+    }
 }
 
 fn SetActiveState(isOpen: bool) {
@@ -24,5 +113,8 @@ fn SetActiveState(isOpen: bool) {
 }
 
 private fn HandleClicked() {
-    Toggled.broadcast()
+    // Slate sends OnReleased before OnClicked. Reset Moved on the next press.
+    if !Moved {
+        Toggled.broadcast()
+    }
 }

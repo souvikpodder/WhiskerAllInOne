@@ -2,7 +2,8 @@ Whisker All-In-One Tweaks v1.1.9
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
-- Small HUD toggle button ("Tweaks [F8]") in the top-left corner and F8 hotkey
+- Click Tweaks [F8] to open or close the panel. Left-drag the button to move it.
+  It starts at the top left and remembers its position for each colony.
 - Use the mouse for sliders and resets. Space still pauses and resumes the game with the panel open or closed.
 - Draggable floating configuration menu styled to match Whiskerwood
 - Direct whisker stat changes without the repeated world-effect notification

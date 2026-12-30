@@ -7,7 +7,7 @@ Run `.\scripts\build.ps1` (or inspect `dist/workshop/`) to verify the clean Work
 - `dist/workshop/WhiskerAllInOne.pak`
 - `dist/workshop/WhiskerAllInOne.uplugin`
 - `dist/workshop/README.txt`
-- Preview image: `assets/preview.png` (`1280x720`, under Steam's 1 MB limit)
+- Preview image: `assets/icon.jpg` (`JPEG`, under Steam's 1 MB limit)
 
 *(Do not include `*.uasset` / `*.lm` source files inside `dist/workshop/` — only `.pak`, `.uplugin`, and `README.txt`.)*
 
@@ -21,34 +21,26 @@ Run `.\scripts\build.ps1` (or inspect `dist/workshop/`) to verify the clean Work
 steamcmd +login <your_steam_username> +workshop_build_item "D:\Whiskerwood-Project\My-mods\WhiskerAllInOne\workshop.vdf" +quit
 ```
 
-4. After Steam creates the item, copy the new `publishedfileid` back into `workshop.vdf`, set visibility to **Public** (or **Friends Only** / **Hidden** while testing) on Steam Workshop, and add your in-game screenshots!
+4. After Steam creates the item, copy the new `publishedfileid` back into `workshop.vdf`, set visibility to **Public** (or **Friends Only** / **Hidden** while testing) on Steam Workshop, and add the screenshots from [the gallery](assets/gallery/).
 
 ## 3. Ready-to-Paste Steam Workshop Description
 
 ```text
-[h1]Whisker All-In-One Tweaks[/h1]
-A floating, draggable, in-game-styled configuration menu for live colony balancing without editing files or restarting.
+[b]No extra downloads or UE4SS required.[/b] Subscribe, launch Whiskerwood and load a colony. Click [b]Tweaks[/b] in the upper left to open the panel. Hold the left mouse button and drag Tweaks anywhere on screen.
 
-Toggle the panel anytime with [b]F8[/b] or the [b]Tweaks [F8][/b] button in the top-left HUD.
-
-[h2]Features[/h2]
+[h2]Whisker Tweaks[/h2]
+Adjust 21 settings for each colony. Reset a single slider, a category or the whole panel.
 [list]
-[*][b]Live sliders[/b] saved automatically per colony and cleanly restored on exit.
-[*]Mining opens with normal terrain colors. Pick an ore to see the survey overlay, or choose [b]All Ores[/b] as the starting highlight in Settings > Mods.
-[*][b]Per-row Rst[/b], [b]per-category Reset[/b], and global [b]Reset All[/b] buttons.
-[*][b]Whiskers:[/b] Movement Speed, Carry Bonus Multiplier, Work Productivity, Debuff Penalty Scale (`0.0x - 2.0x`).
-[*][b]Crops & Farming:[/b] Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed.
-[*][b]Forestry, Mining & Earthworks[/b] includes Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, separate [b]Wood Drop Yield[/b] and [b]Ore & Stone Drop Yield[/b], Earthworks Fill Speed, Earthworks Stone per Block (1–5), and Earthworks Stone Storage.
-[*][b]Industry, Research & Transport:[/b] Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, [b]Ladder, Stair & Transport[/b] (speeds up mining shaft ladders, stairs, slides, and elevators), Tool Wear Rate (`0.0x - 2.0x`).
+[*]Change movement speed, carrying capacity, productivity and debuff penalties.
+[*]Tune crop growth, harvest yields, soil recovery and farm rock clearing.
+[*]Adjust cutting and mining speeds, wood and mineral yields, and Earthworks. Choose 1 to 5 stone per normal block.
+[*]Change crafting, research, education, transport speed and tool wear.
 [/list]
+The Mine Tool opens with natural terrain colors by default. Select [b]All Ores[/b] or a specific ore to highlight deposits.
 
-[h2]Compatibility Notes[/h2]
-[list]
-[*]Change settings during play. Whisker stats update directly without a recurring world-effect badge.
-[*]If [i]Groundworks+[/i] controls Earthworks storage, leave this mod's storage slider on Auto. Keep overlapping speeds at 1x in one mod.
-[/list]
+[b]Before removing the mod[/b], reset yield multipliers to 1x and save your colony.
 
-Created using the Whiskerwood modkit: https://github.com/Whiskerwood-Modding/Whiskerwood-Project
+[url=https://github.com/souvikpodder/WhiskerAllInOne]Source code on GitHub[/url]
 ```
 
 ### Suggested Steam Tags

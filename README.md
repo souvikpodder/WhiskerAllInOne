@@ -1,8 +1,28 @@
-# Whisker All-In-One Tweaks
+<a href="assets/icon.jpg"><img src="assets/icon.jpg" width="160" align="right" alt="Whisker Tweaks cover"></a>
+
+# Whisker Tweaks
+
+Whisker Tweaks appears in the mod list as **Whisker All-In-One Tweaks**. It works without UE4SS.
 
 Open **Tweaks [F8]** or press **F8** in a colony to adjust 21 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
+Drag the **Tweaks [F8]** button with the left mouse button to move it anywhere on screen. Release to save its position for this colony. A click opens or closes the panel. Drag the panel's title bar to move it independently.
+
 Use the mouse for the panel controls. Gameplay shortcuts stay active while the panel is open and after it closes, including **Space** to pause or resume with the default bindings.
+
+## Gameplay
+
+Colony overview | Whiskers and farming
+--- | ---
+[![Colony overview](assets/gallery/01-Colony.jpg)](assets/gallery/01-Colony.jpg) | [![Whiskers and farming](assets/gallery/02-Tweaks.jpg)](assets/gallery/02-Tweaks.jpg)
+
+Industry and transport | Mine Tool with natural colors
+--- | ---
+[![Industry and transport](assets/gallery/03-Transport.jpg)](assets/gallery/03-Transport.jpg) | [![Mine Tool with natural colors](assets/gallery/04-Normal.jpg)](assets/gallery/04-Normal.jpg)
+
+All Ores overlay | Tweaks moved to the lower right
+--- | ---
+[![All Ores overlay](assets/gallery/05-All-Ores.jpg)](assets/gallery/05-All-Ores.jpg) | [![Tweaks moved to the lower right](assets/gallery/06-Dragged.jpg)](assets/gallery/06-Dragged.jpg)
 
 ## Mining view
 

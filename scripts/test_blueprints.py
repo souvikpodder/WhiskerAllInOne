@@ -43,6 +43,26 @@ for widget, controls in {
         assert not get(control, prop), (widget, name)
 u.log("WWTEST Tweaks keyboard focus passed")
 
+hud = cdo("/Game/Mods/WhiskerAllInOne/WBP_HudToggle.WBP_HudToggle_C")
+vec = u.Vector2D
+put(hud, "PressPoint", vec(38, 26))
+put(hud, "Origin", vec(18, 16))
+hud.call_method("DragPoint", args=(vec(41, 30),))
+assert not get(hud, "Moved")
+dest = hud.call_method("DragPoint", args=(vec(320, 260),))
+assert get(hud, "Moved")
+close(dest.x, 300)
+close(dest.y, 250)
+hud.call_method("DragPoint", args=(vec(38, 26),))
+assert get(hud, "Moved")
+put(hud, "Moved", False)
+for bounds, x, y in [(vec(960, 540), 810, 506), (vec(100, 30), 0, 0)]:
+    for point, ex, ey in [(vec(-1, -5), 0, 0), (vec(3000, 3000), x, y)]:
+        pos = hud.call_method("Constrain", args=(point, vec(150, 34), bounds))
+        close(pos.x, ex)
+        close(pos.y, ey)
+u.log("WWTEST HUD click tolerance, drag offset, return and bounds passed")
+
 
 mod = cdo("/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C")
 systems = cdo("ArcoSystems")
