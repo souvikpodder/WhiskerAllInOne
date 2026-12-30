@@ -1,11 +1,11 @@
 "workshopitem"
 {
 	"appid"		"2489330"
-	"publishedfileid"		"0"
+	"publishedfileid"		"3866398379"
 	"contentfolder"		"D:\\Whiskerwood-Project\\My-mods\\WhiskerAllInOne\\dist\\workshop"
 	"previewfile"		"D:\\Whiskerwood-Project\\My-mods\\WhiskerAllInOne\\assets\\icon.jpg"
-	"visibility"		"2"
+	"visibility"		"0"
 	"title"		"Whisker Tweaks"
-	"description"		"[b]No extra downloads or UE4SS required.[/b] Subscribe, launch Whiskerwood and load a colony. Click [b]Tweaks[/b] in the upper left to open the panel. Hold the left mouse button and drag Tweaks anywhere on screen.\n\n[h2]Whisker Tweaks[/h2]\nAdjust 21 settings for each colony. Reset a single slider, a category or the whole panel.\n[list]\n[*]Change movement speed, carrying capacity, productivity and debuff penalties.\n[*]Tune crop growth, harvest yields, soil recovery and farm rock clearing.\n[*]Adjust cutting and mining speeds, wood and mineral yields, and Earthworks. Choose 1 to 5 stone per normal block.\n[*]Change crafting, research, education, transport speed and tool wear.\n[/list]\nThe Mine Tool opens with natural terrain colors by default. Select [b]All Ores[/b] or a specific ore to highlight deposits.\n\n[b]Before removing the mod[/b], reset yield multipliers to 1x and save your colony.\n\n[url=https://github.com/souvikpodder/WhiskerAllInOne]Source code on GitHub[/url]"
-	"changenote"		"v1.1.9 - Drag the Tweaks button anywhere on screen. Mining starts with natural terrain colors."
+	"description"		"Subscribe, launch Whiskerwood and load a colony. Click [b]Tweaks[/b] in the upper left to open the panel. Hold the left mouse button and drag Tweaks anywhere on screen.\n\n[h2]Whisker Tweaks[/h2]\nAdjust 22 settings for each colony. Reset a single slider, a category or the whole panel.\n[list]\n[*]Change movement speed, carrying capacity, productivity and debuff penalties.\n[*]Tune crop growth, harvest yields, soil recovery and farm rock clearing.\n[*]Adjust cutting and mining speeds, separate wood, ore and stone yields, and Earthworks. Choose 1 to 5 stone per normal block.\n[*]Change crafting, research, education, transport speed and tool wear.\n[/list]\nThe Mine Tool opens with natural terrain colors by default. Select [b]All Ores[/b] or a specific ore to highlight deposits.\n\n[b]Before removing the mod[/b], reset yield multipliers to 1x and save your colony.\n\n[url=https://github.com/souvikpodder/WhiskerAllInOne]Source code on GitHub[/url]"
+	"changenote"		"v1.1.10 - Separate ore and stone yield controls. Existing colonies keep their previous multiplier for both."
 }

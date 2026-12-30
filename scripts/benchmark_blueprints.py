@@ -40,7 +40,7 @@ def bench(name, action, count=13, repeat=1, prepare=None):
 # Snapshot-sized synthetic workload. No player files or game process needed.
 cfg = dict(whiskers=96, choppables=2876, ladders=440, active=8, stairs=111, industries=9, fills=4134)
 cfg["settings"] = dict(moveSpeed=21, workSpeed=21, carryCap=21, treeChopSpeed=21,
-                       stoneMineSpeed=21, oreMineSpeed=21, woodYield=1.5, oreYield=1.5,
+                       stoneMineSpeed=21, oreMineSpeed=21, woodYield=1.5, oreYield=1.5, stoneYield=1.5,
                        rockClearSpeed=3, cropGrowth=3, industrySpeed=3, researchSpeed=3,
                        earthworksStorage=231, earthworksSpeed=21)
 mod = u.get_default_object(u.load_class(None, "/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C"))
@@ -146,7 +146,7 @@ bench("ladder traffic sync 21x", frame, prepare=traffic)
 # Isolate the opt-out cost with all the other colony tweaks still running.
 settings["transportSpeed"] = 1.0
 run("ApplyTransport")
-for key in ("treeChopSpeed", "stoneMineSpeed", "oreMineSpeed", "woodYield", "oreYield", "toolWear"):
+for key in ("treeChopSpeed", "stoneMineSpeed", "oreMineSpeed", "woodYield", "oreYield", "stoneYield", "toolWear"):
     settings[key] = 1.0
 run("ApplyChoppables")
 bench("harvesting disabled sync 1x", frame, prepare=sync)

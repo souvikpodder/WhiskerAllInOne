@@ -4,7 +4,7 @@
 
 Whisker Tweaks appears in the mod list as **Whisker All-In-One Tweaks**. It works without UE4SS.
 
-Open **Tweaks [F8]** or press **F8** in a colony to adjust 21 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
+Open **Tweaks [F8]** or press **F8** in a colony to adjust 22 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
 Drag the **Tweaks [F8]** button with the left mouse button to move it anywhere on screen. Release to save its position for this colony. A click opens or closes the panel. Drag the panel's title bar to move it independently.
 
@@ -43,7 +43,7 @@ Slider changes take effect immediately. While a whisker adjustment is active, th
 | Whiskers | Movement Speed, Carry Capacity, Work Productivity | 0.5×–21× |
 | Whiskers | Debuff Penalty Scale | 0×–2× |
 | Crops & Farming | Crop Harvest Yield, Crop Growth Speed, Soil Fertility Recovery, Farm Rock Clearing Speed | 0.5×–21× |
-| Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore & Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
+| Forestry, Mining & Earthworks | Tree Cutting Speed, Stone Mining Speed, Ore Mining Speed, Wood Drop Yield, Ore Drop Yield, Stone Drop Yield, Earthworks Fill Speed | 0.5×–21× |
 | Forestry, Mining & Earthworks | Earthworks Stone per Block | 1–5, default **5** |
 | Forestry, Mining & Earthworks | Earthworks Stone Storage | 13–233, with 21 selecting **Auto** |
 | Industry, Research & Transport | Industry / Crafting Speed, Research Speed / Cost, Education / Guild Speed, Ladder, Stair & Transport | 0.5×–21× |
@@ -67,7 +67,7 @@ Industry and science production pick up new durations on the next cycle.
 
 ### Harvest and mining yields
 
-- **Ore & Stone Drop Yield** scales the supply in each mining target and the amount a whisker can take per work cycle. A fresh block with 2 stone has 42 at 21×.
+- **Ore Drop Yield** and **Stone Drop Yield** start at the previous combined value in existing colonies. Each independently scales the supply in each mining target and the amount a whisker can take per work cycle. A fresh block with 2 stone has 42 at 21×. Unmarked previews use the original supply. Partly mined ore with only 1 or 2 units can preview as stone until the job identifies the resource.
 - **Wood Drop Yield** scales wild trees.
 - **Crop Harvest Yield** scales wild berries and flax, plus all farm crops including planted trees. When the slider changes, standing crops that have yet to be harvested adjust once. Partially harvested crops keep their accumulated yield.
 

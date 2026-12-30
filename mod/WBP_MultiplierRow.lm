@@ -75,7 +75,7 @@ private fn UpdateLabel(val: float) {
 // These controls rewrite whole sets of objects or data tables. Preview each
 // step, but only commit the last one when Slate releases the pointer.
 private fn BeginSliderDrag() {
-    DeferChange = Key == "treeChopSpeed" || Key == "stoneMineSpeed" || Key == "oreMineSpeed" || Key == "woodYield" || Key == "oreYield" || Key == "cropYield" || Key == "toolWear" || Key == "industrySpeed" || Key == "researchSpeed" || Key == "earthworksSpeed" || Key == "earthworksStonePerBlock"
+    DeferChange = Key == "treeChopSpeed" || Key == "stoneMineSpeed" || Key == "oreMineSpeed" || Key == "woodYield" || Key == "oreYield" || Key == "stoneYield" || Key == "cropYield" || Key == "toolWear" || Key == "industrySpeed" || Key == "researchSpeed" || Key == "earthworksSpeed" || Key == "earthworksStonePerBlock"
     PendingValue = -1.0
 }
 

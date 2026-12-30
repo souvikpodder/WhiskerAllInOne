@@ -26,6 +26,7 @@ var YieldAPI: ModAPI
 var YieldStore: string = "WhiskerAllInOne.YieldCells"
 var YieldRecords: map<int, int>
 var YieldOwners: map<int, Choppable>
+var PartialOre: set<int>
 var YieldOrder: array<int>
 var YieldCursor: int = 0
 var YieldPreview: map<int, IntVector>
@@ -120,6 +121,7 @@ private fn InitDefaultSettings() {
     Settings.Add("oreMineSpeed", 1.0)
     Settings.Add("woodYield", 1.0)
     Settings.Add("oreYield", 1.0)
+    Settings.Add("stoneYield", 1.0)
     Settings.Add("earthworksSpeed", 1.0)
     Settings.Add("earthworksStonePerBlock", 5.0)
     Settings.Add("earthworksStorage", 21.0)
@@ -237,6 +239,11 @@ private fn LoadSavedSettings() {
             Settings.Add(key, v)
         }
     }
+    // Seed once, before the old shared slider can be changed independently.
+    if !api.HasModSaveData(ModId, "stoneYield") {
+        Settings.Add("stoneYield", Settings["oreYield"])
+        SaveSetting("stoneYield", Settings["stoneYield"])
+    }
 }
 
 private fn SaveSetting(key: string, val: float) {
@@ -273,6 +280,7 @@ private fn OnCategoryReset(category: string) {
         ResetKey("oreMineSpeed", 1.0)
         ResetKey("woodYield", 1.0)
         ResetKey("oreYield", 1.0)
+        ResetKey("stoneYield", 1.0)
         ResetKey("earthworksSpeed", 1.0)
         ResetKey("earthworksStonePerBlock", 5.0)
         ResetKey("earthworksStorage", 21.0)
@@ -419,7 +427,7 @@ private fn ApplyCategory(key: string) {
         if key == "cropYield" {
             ApplyChoppables()
         }
-    } else if key == "treeChopSpeed" || key == "stoneMineSpeed" || key == "oreMineSpeed" || key == "woodYield" || key == "oreYield" || key == "toolWear" {
+    } else if key == "treeChopSpeed" || key == "stoneMineSpeed" || key == "oreMineSpeed" || key == "woodYield" || key == "oreYield" || key == "stoneYield" || key == "toolWear" {
         ApplyChoppables()
         if key == "toolWear" {
             ApplyIndustryComponents()
@@ -654,9 +662,20 @@ private fn YieldKind(idx: int) -> int {
     return 0
 }
 
-private fn YieldScale(kind: int) -> float {
+private fn MineYield(c: Choppable) -> float {
+    return if c.ResourceType == "stone" { Settings["stoneYield"] } else { Settings["oreYield"] }
+}
+
+private fn YieldScale(idx: int, kind: int) -> float {
     if kind == 32 {
-        return Settings["oreYield"]
+        // Marked blocks have an authoritative resource name. For unmarked
+        // previews patch 35 gives fresh stone 2 units and ores 3 or 8.
+        // Use the original supply, never the scaled amount.
+        if PartialOre.Contains(idx) {
+            return Settings["oreYield"]
+        }
+        let base = if YieldRecords.Contains(idx) { (YieldRecords[idx] / 256) % 256 } else { int(Sys.m_terrain.Cells[idx].Health) }
+        return if base <= 2 { Settings["stoneYield"] } else { Settings["oreYield"] }
     }
     if kind == 1 {
         return Settings["woodYield"]
@@ -739,8 +758,8 @@ private fn RefreshYieldRecords() {
         let kind = YieldKind(idx)
         if kind == 0 {
             ForgetYield(idx)
-        } else {
-            ScaleCell(idx, kind, YieldScale(kind))
+        } else if !LoadingChops {
+            ScaleCell(idx, kind, YieldScale(idx, kind))
         }
     }
     YieldOrder = YieldRecords.Keys().Keys
@@ -758,8 +777,17 @@ private fn TrackHarvestCell(c: Choppable, pos: IntVector) {
     if kind == 0 || c.bMineable != (kind == 32) {
         return
     }
-    if !YieldRecords.Contains(idx) {
-        ScaleCell(idx, kind, YieldScale(kind))
+    if c.bMineable {
+        // Correct even a pending preview when a partially worked job appears.
+        let base = if YieldRecords.Contains(idx) { (YieldRecords[idx] / 256) % 256 } else { int(Sys.m_terrain.Cells[idx].Health) }
+        if c.ResourceType != "stone" && base <= 2 {
+            PartialOre.Add(idx)
+        } else {
+            PartialOre.Remove(idx)
+        }
+        ScaleCell(idx, kind, MineYield(c))
+    } else if !YieldRecords.Contains(idx) {
+        ScaleCell(idx, kind, YieldScale(idx, kind))
     }
     if YieldRecords.Contains(idx) {
         YieldOwners.Add(idx, c)
@@ -807,7 +835,7 @@ private fn PreviewYieldCell(pos: IntVector, solid: bool) {
     if !YieldRecords.Contains(idx) {
         let kind = YieldKind(idx)
         if kind != 0 && solid == (kind == 32) {
-            ScaleCell(idx, kind, YieldScale(kind))
+            ScaleCell(idx, kind, YieldScale(idx, kind))
         }
     }
     if YieldRecords.Contains(idx) {
@@ -899,7 +927,7 @@ private fn CheckMiningView() {
 private fn CollectYieldPreview(now: float) {
     NextPreviewTime = now + 0.1
     YieldMineSelection.Clear()
-    if Settings["oreYield"] != 1.0 {
+    if Settings["oreYield"] != 1.0 || Settings["stoneYield"] != 1.0 {
         if !KismetSystemLibrary.IsValid(YieldTool) && now >= NextToolSearch {
             YieldTool = GameplayStatics.GetActorOfClass(MineTool)
             NextToolSearch = now + 0.25
@@ -963,7 +991,7 @@ private fn ApplyOneChoppable(c: Choppable) {
     let treeMult = Settings["treeChopSpeed"]
     let stoneMult = Settings["stoneMineSpeed"]
     let oreMult = Settings["oreMineSpeed"]
-    let yieldMult = if c.bMineable { Settings["oreYield"] } else { Settings["woodYield"] }
+    let yieldMult = if c.bMineable { MineYield(c) } else { Settings["woodYield"] }
     if !c.bMineable && (c.ResourceType == "berries" || c.ResourceType == "flax") {
         yieldMult = Settings["cropYield"]
     }
@@ -993,7 +1021,7 @@ private fn ApplyOneChoppable(c: Choppable) {
     }
     RescaleChopTimer(c, previous)
     c.nReturnedOnChop = KismetMathLibrary.Max(1, KismetMathLibrary.Round(float(OrigChopYield[c]) * yieldMult))
-    if yieldMult != 1.0 {
+    if yieldMult != 1.0 || (c.bMineable && Settings["stoneYield"] != Settings["oreYield"]) {
         let owner = cast(c.GetOwner(), GridActor)
         if KismetSystemLibrary.IsValid(owner) {
             TrackHarvestCell(c, owner.liveFootprint.rootPosition)
@@ -1010,7 +1038,7 @@ private fn ApplyChoppables() {
     }
     PendingChops.Clear()
     RefreshYieldRecords()
-    WatchYields = Settings["woodYield"] != 1.0 || Settings["oreYield"] != 1.0 || Settings["cropYield"] != 1.0
+    WatchYields = Settings["woodYield"] != 1.0 || Settings["oreYield"] != 1.0 || Settings["stoneYield"] != 1.0 || Settings["cropYield"] != 1.0
     let active = WatchYields || Settings["treeChopSpeed"] != 1.0 || Settings["stoneMineSpeed"] != 1.0 || Settings["oreMineSpeed"] != 1.0 || Settings["toolWear"] != 1.0
     if !active && !WatchChops {
         return

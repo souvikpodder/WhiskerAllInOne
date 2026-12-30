@@ -1,4 +1,4 @@
-Whisker All-In-One Tweaks v1.1.9
+Whisker All-In-One Tweaks v1.1.10
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
 
 Features:
@@ -37,8 +37,10 @@ Sliders:
   Stone and ore have separate speeds. Cutting and mining preserve work in progress.
 - Wood Drop Yield: 0.5x - 21.0x (default 1.0x)
   Applies to wild trees. Use Crop Harvest Yield for planted trees.
-- Ore & Stone Drop Yield: 0.5x - 21.0x (default 1.0x)
-  Changes the remaining supply and the amount collected per work cycle.
+- Ore Drop Yield: 0.5x - 21.0x (default 1.0x)
+- Stone Drop Yield: 0.5x - 21.0x (default 1.0x)
+  Both start at the old combined value in existing colonies.
+  Each changes the remaining supply and the amount collected per work cycle.
   Large selections update in batches. The game stores up to 255 per cell.
   Reset yields to 1x and save before removing the mod to restore supplies.
 - Earthworks Fill Speed: 0.5x - 21.0x (default 1.0x)

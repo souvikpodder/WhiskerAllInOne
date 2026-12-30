@@ -26,14 +26,14 @@ steamcmd +login <your_steam_username> +workshop_build_item "D:\Whiskerwood-Proje
 ## 3. Ready-to-Paste Steam Workshop Description
 
 ```text
-[b]No extra downloads or UE4SS required.[/b] Subscribe, launch Whiskerwood and load a colony. Click [b]Tweaks[/b] in the upper left to open the panel. Hold the left mouse button and drag Tweaks anywhere on screen.
+Subscribe, launch Whiskerwood and load a colony. Click [b]Tweaks[/b] in the upper left to open the panel. Hold the left mouse button and drag Tweaks anywhere on screen.
 
 [h2]Whisker Tweaks[/h2]
-Adjust 21 settings for each colony. Reset a single slider, a category or the whole panel.
+Adjust 22 settings for each colony. Reset a single slider, a category or the whole panel.
 [list]
 [*]Change movement speed, carrying capacity, productivity and debuff penalties.
 [*]Tune crop growth, harvest yields, soil recovery and farm rock clearing.
-[*]Adjust cutting and mining speeds, wood and mineral yields, and Earthworks. Choose 1 to 5 stone per normal block.
+[*]Adjust cutting and mining speeds, separate wood, ore and stone yields, and Earthworks. Choose 1 to 5 stone per normal block.
 [*]Change crafting, research, education, transport speed and tool wear.
 [/list]
 The Mine Tool opens with natural terrain colors by default. Select [b]All Ores[/b] or a specific ore to highlight deposits.

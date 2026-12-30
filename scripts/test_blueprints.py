@@ -102,7 +102,7 @@ state = get(agent, "m_state")
 run = mod.call_method
 run("InitDefaultSettings")
 settings = get(mod, "Settings")
-assert len(settings) == 21
+assert len(settings) == 22
 assert settings["earthworksStonePerBlock"] == 5
 assert settings["earthworksStorage"] == 21
 
@@ -158,7 +158,7 @@ for key, control in rows.items():
     close(get(slider, "Value"), settings[key])
     expected = {"earthworksStorage": "Auto", "earthworksStonePerBlock": "5"}.get(key, "1.0x")
     assert str(get(get(control, "ValueText"), "Text")) == expected, key
-u.log("WWTEST all 21 compiled panel rows, ranges, labels and resets passed")
+u.log("WWTEST all 22 compiled panel rows, ranges, labels and resets passed")
 
 
 def expect_stats(speed, capacity, work):
@@ -317,7 +317,8 @@ put(chop, "currentChopTimeRemaining", 5.0)
 get(world, "harvestableComponents").add(chop)
 settings["treeChopSpeed"] = 5.0
 settings["woodYield"] = 4.0
-settings["oreYield"] = 3.0
+settings["stoneYield"] = 3.0
+settings["oreYield"] = 5.0
 settings["stoneMineSpeed"] = 2.0
 settings["oreMineSpeed"] = 2.5
 run("ApplyChoppables")
@@ -333,6 +334,7 @@ close(get(chop, "nReturnedOnChop"), 6)
 put(chop, "ResourceType", "copper")
 run("ApplyChoppables")
 close(get(chop, "baseChopTime"), 2.0)
+close(get(chop, "nReturnedOnChop"), 10)
 u.log("WWTEST harvesting passed")
 
 ladder = cdo("Ladder")
@@ -636,9 +638,27 @@ def remaining(i, value):
 
 base = [2, 3, 8, 5, 8, 6, 5, 0, 10, 5, 18, 2]
 assert amounts() == base, amounts()
+settings["stoneYield"] = 21.0
 settings["oreYield"] = 21.0
 settings["woodYield"] = 1.5
 settings["cropYield"] = 3.0
+# Preview the three stock deposit sizes before a mining job exists.
+settings["stoneYield"] = 1.0
+settings["oreYield"] = 4.0
+for i in range(3):
+    run("PreviewYieldCell", args=(pos(i), True))
+assert amounts()[:3] == [2, 12, 32], amounts()
+settings["stoneYield"] = 3.0
+settings["oreYield"] = 1.0
+run("RefreshYieldRecords")
+for i in range(3):
+    run("PreviewYieldCell", args=(pos(i), True))
+assert amounts()[:3] == [6, 3, 8], amounts()
+run("RetireYieldCells")
+assert amounts() == base
+u.log("WWTEST independent stone and ore previews and resets passed")
+settings["stoneYield"] = 21.0
+settings["oreYield"] = 21.0
 for i in range(12):
     assert run("YieldIndex", args=(pos(i),)) == i
 for bad in (u.IntVector(-4, 5, -1), u.IntVector(3, 5, 0), pos(12)):
@@ -671,15 +691,36 @@ assert amounts()[0] == 42 and get(block, "nReturnedOnChop") == 42
 assert get(mod, "YieldOwners")[0] == block
 run("RetireYieldCells")
 assert amounts()[0] == 42
-settings["oreYield"] = 7.5
-run("ApplyCategory", args=("oreYield",))
+settings["stoneYield"] = 7.5
+run("ApplyCategory", args=("stoneYield",))
 assert amounts()[0] == 15 and get(block, "nReturnedOnChop") == 15
+settings["stoneYield"] = 1.0
+run("ApplyCategory", args=("stoneYield",))
+assert amounts()[0] == 2 and get(block, "nReturnedOnChop") == 2
+footprint.import_text("(rootPosition=(X=-2,Y=5,Z=-1))")
+put(block, "ResourceType", "copperore")
+settings["oreYield"] = 4.0
+run("ApplyCategory", args=("oreYield",))
+assert amounts()[:2] == [2, 12] and get(block, "nReturnedOnChop") == 8
 settings["oreYield"] = 1.0
 run("ApplyCategory", args=("oreYield",))
-assert amounts()[0] == 2 and get(block, "nReturnedOnChop") == 2
+assert amounts()[:2] == [2, 3] and get(block, "nReturnedOnChop") == 2
+# A partial copper job with only two units must override the stone preview.
+remaining(1, 2)
+settings["stoneYield"] = 4.0
+settings["oreYield"] = 3.0
+run("PreviewYieldCell", args=(pos(1), True))
+run("ApplyOneChoppable", args=(block,))
+assert amounts()[1] == 6 and get(block, "nReturnedOnChop") == 6
+settings["stoneYield"] = 1.0
+settings["oreYield"] = 1.0
+run("ApplyChoppables")
+assert amounts()[1] == 2
+remaining(1, 3)
 targets.discard(block)
-u.log("WWTEST marked stone 2 -> 42 -> 15 -> 2 passed")
+u.log("WWTEST marked stone 2 -> 42 -> 15 -> 2 and copper 3 -> 12 -> 3 passed")
 
+settings["stoneYield"] = 21.0
 settings["oreYield"] = 21.0
 for i in (1, 2, 11):
     run("PreviewYieldCell", args=(pos(i), True))
@@ -698,6 +739,7 @@ assert not run("ReadYieldRecord", args=("3", saved["1"]))
 assert not run("ReadYieldRecord", args=("12", saved["1"]))
 run("RefreshYieldRecords")
 assert amounts()[1:3] == [42, 0] and amounts()[11] == 52, amounts()
+settings["stoneYield"] = 1.0
 settings["oreYield"] = 1.0
 run("RefreshYieldRecords")
 assert amounts()[1:3] == [2, 0] and amounts()[11] == 52, amounts()
@@ -726,6 +768,7 @@ u.log("WWTEST wild wood, berries, flax, planted wood, planted food and harvest s
 
 # A stable drag selection should do no additional per-cell work. A change in
 # location at the same size is still a real change, even during a pause.
+settings["stoneYield"] = 21.0
 settings["oreYield"] = 21.0
 settings["woodYield"] = 2.0
 selected = get(mod, "YieldMineSelection")
@@ -840,6 +883,7 @@ clock = cdo("WorldTime")
 library.call_method("SetObjectPropertyByName", args=(systems, "m_worldTime", clock))
 library.call_method("SetBoolPropertyByName", args=(clock, "m_paused", True))
 library.call_method("SetObjectPropertyByName", args=(mod, "HandledMineTool", None))
+settings["stoneYield"] = 1.0
 settings["oreYield"] = 1.0
 survey(tool, 1)
 run("ReceiveTick", args=(0.0,))
