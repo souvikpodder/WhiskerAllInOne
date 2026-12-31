@@ -41,7 +41,7 @@ The Mine Tool opens with natural terrain colors by default. Select [b]All Ores[/
 
 [b]Before removing the mod[/b], reset yield multipliers to 1x and save your colony.
 
-[url=https://github.com/souvikpodder/WhiskerAllInOne]Source code on GitHub[/url]
+[url=https://github.com/souvikpodder/WhiskerTweaks]Source code on GitHub[/url]
 ```
 
 ### Suggested Steam Tags
