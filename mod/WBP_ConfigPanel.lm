@@ -1,4 +1,4 @@
-blueprint WBP_ConfigPanel : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_ConfigPanel
+blueprint WBP_ConfigPanel : UserWidget at /Game/Mods/WhiskerTweaks/WBP_ConfigPanel
 
 setting bCanCallInitializedWithoutPlayerContext = true
 

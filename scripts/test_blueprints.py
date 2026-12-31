@@ -34,7 +34,7 @@ for widget, controls in {
                         "ResetCropsBtn", "ResetMiningBtn", "ResetIndBtn", "RowsScroll"),
     "WBP_MultiplierRow": ("ValueSlider", "RowResetBtn"),
 }.items():
-    path = f"/Game/Mods/WhiskerAllInOne/{widget}.{widget}_C"
+    path = f"/Game/Mods/WhiskerTweaks/{widget}.{widget}_C"
     assert not get(cdo(path), "bIsFocusable"), widget
     for name in controls:
         control = u.find_object(None, f"{path}:WidgetTree.{name}")
@@ -43,7 +43,7 @@ for widget, controls in {
         assert not get(control, prop), (widget, name)
 u.log("WWTEST Tweaks keyboard focus passed")
 
-hud = cdo("/Game/Mods/WhiskerAllInOne/WBP_HudToggle.WBP_HudToggle_C")
+hud = cdo("/Game/Mods/WhiskerTweaks/WBP_HudToggle.WBP_HudToggle_C")
 vec = u.Vector2D
 put(hud, "PressPoint", vec(38, 26))
 put(hud, "Origin", vec(18, 16))
@@ -64,11 +64,11 @@ for bounds, x, y in [(vec(960, 540), 810, 506), (vec(100, 30), 0, 0)]:
 u.log("WWTEST HUD click tolerance, drag offset, return and bounds passed")
 
 
-mod = cdo("/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C")
+mod = cdo("/Game/Mods/WhiskerTweaks/BP_MapLoad.BP_MapLoad_C")
 systems = cdo("ArcoSystems")
 agent = cdo("Prototype_Agent")
 library = u.get_default_object(u.SystemLibrary)
-row = cdo("/Game/Mods/WhiskerAllInOne/WBP_MultiplierRow.WBP_MultiplierRow_C")
+row = cdo("/Game/Mods/WhiskerTweaks/WBP_MultiplierRow.WBP_MultiplierRow_C")
 for name, kind in (("ValueText", u.TextBlock), ("ValueSlider", u.Slider)):
     library.call_method("SetObjectPropertyByName", args=(row, name, u.new_object(kind)))
 library.call_method("SetStringPropertyByName", args=(row, "Key", "oreMineSpeed"))
@@ -100,6 +100,8 @@ agents = get(population, "agents")
 agents[1] = agent
 state = get(agent, "m_state")
 run = mod.call_method
+assert get(mod, "ModId") == "WhiskerTweaks"
+assert get(mod, "YieldStore") == "WhiskerTweaks.YieldCells"
 run("InitDefaultSettings")
 settings = get(mod, "Settings")
 assert len(settings) == 23
@@ -107,7 +109,7 @@ assert settings["earthworksStonePerBlock"] == 5
 assert settings["earthworksStorage"] == 21
 
 # Exercise the panel's actual registrations with in-memory Slate controls.
-panel_path = "/Game/Mods/WhiskerAllInOne/WBP_ConfigPanel.WBP_ConfigPanel_C"
+panel_path = "/Game/Mods/WhiskerTweaks/WBP_ConfigPanel.WBP_ConfigPanel_C"
 panel = cdo(panel_path)
 for widget in u.ObjectIterator():
     if not u.Object.get_path_name(widget).startswith(panel_path + ":WidgetTree."):

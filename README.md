@@ -2,9 +2,11 @@
 
 # Whisker Tweaks
 
+**1.1.12** uses the WhiskerTweaks package ID. On first load it imports previous colony settings, HUD position and yield records. Keep a backup of your save before upgrading.
+
 **New in 1.1.11** — Set Naval Travel Speed independently for rafts and player-owned ships. Existing colonies start at 1×.
 
-Whisker Tweaks appears in the mod list as **Whisker All-In-One Tweaks**. It works without UE4SS.
+Whisker Tweaks appears in the mod list as **Whisker Tweaks**. It works without UE4SS.
 
 Open **Tweaks [F8]** or press **F8** in a colony to adjust 23 settings. Click the same button again to close the panel. Each row, each category, and the full panel have their own reset controls. The mod saves settings per colony.
 
@@ -30,7 +32,7 @@ All Ores overlay | Tweaks moved to the lower right
 
 Opening the Mine Tool selects **None** on the ore bar so terrain keeps its normal colors. Click **All Ores** or an individual ore to turn on the survey overlay for the rest of that session. Closing and reopening the tool uses your starting preference again.
 
-To restore the game's dark survey view on opening, choose **All Ores** under **Settings → Mods → Whisker All-In-One - Starting ore highlight**. This preference works independently of the F8 yield sliders. It leaves mining marks, hover amounts and drag selection available.
+To restore the game's dark survey view on opening, choose **All Ores** under **Settings → Mods → Whisker Tweaks - Starting ore highlight**. This preference works independently of the F8 yield sliders. It leaves mining marks, hover amounts and drag selection available.
 
 ## Whiskers
 
@@ -103,13 +105,13 @@ Run from this repository in PowerShell.
 
 The default paths are `D:\Whiskerwood-Project` and `D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`. Override them with `-ProjectDir` and `-UECmd`.
 
-Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerAllInOne` directory. The script exposes the required fields, the single-agent ladder exit and the Mine Tool's HUD action in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
+Use the build script for these sources. It prepares a private project in the modkit's `Intermediate\WhiskerTweaks` directory. The script exposes the required fields, the single-agent ladder exit and the Mine Tool's HUD action in a private copy of the editor schema so Loom can compile the mod. The shared modkit, the game executable, and the original class definitions stay unchanged. The final pak contains only the cooked Blueprint files. The Workshop staging directory also includes the plugin descriptor and player readme.
 
 The tests run compiled Blueprints on in-memory editor objects. They cover stat updates and resets, changing modifiers, storage reservations, harvesting, terrain, transport, and industry. Ladder tests check exit timing in both directions, queued whiskers and animation cleanup. The modkit has no native colony simulation. Before publishing, compare a single climb at 1× and 21× in the game, check that the whisker continues its job, and verify the HUD, day changes, new arrivals, education, research costs and save/reload.
 
 For repeatable timings, run the following from the repository after building. The benchmark uses synthetic editor objects for 96 population entries, 2,876 targets, 4,134 fill cells, 440 ladders and 111 stairs. It times Blueprint calls with a simulated 60 Hz interval. It excludes rendering, native pathfinding and actual ladder exits. Look for `WWPERF` in the editor log.
 
 ```powershell
-$project = 'D:\Whiskerwood-Project\Intermediate\WhiskerAllInOne\Whiskerwood.uproject'
+$project = 'D:\Whiskerwood-Project\Intermediate\WhiskerTweaks\Whiskerwood.uproject'
 & 'D:\UE5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' $project -run=PythonScript "-script=$PWD\scripts\benchmark_blueprints.py" -nullrhi -unattended -nop4 -nosplash -notraceserver
 ```

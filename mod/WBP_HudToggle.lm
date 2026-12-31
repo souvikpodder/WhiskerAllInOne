@@ -1,4 +1,4 @@
-blueprint WBP_HudToggle : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_HudToggle
+blueprint WBP_HudToggle : UserWidget at /Game/Mods/WhiskerTweaks/WBP_HudToggle
 
 setting bCanCallInitializedWithoutPlayerContext = true
 
@@ -23,8 +23,8 @@ on Construct {
     ToggleButton.OnReleased.bind(EndMove)
     ToggleButton.OnClicked.bind(HandleClicked)
     let api = ModAPI.GetModAPI()
-    let x = float(api.ReadModSaveData("WhiskerAllInOne", "hudX", "18"))
-    let y = float(api.ReadModSaveData("WhiskerAllInOne", "hudY", "16"))
+    let x = float(api.ReadModSaveData("WhiskerTweaks", "hudX", "18"))
+    let y = float(api.ReadModSaveData("WhiskerTweaks", "hudY", "16"))
     Preferred = Vector2D(X: x, Y: y)
     PlaceButton(Preferred)
 }
@@ -99,8 +99,8 @@ private fn EndMove() {
     Tracking = false
     if Moved {
         let api = ModAPI.GetModAPI()
-        api.WriteModSaveData("WhiskerAllInOne", "hudX", string(Preferred.X))
-        api.WriteModSaveData("WhiskerAllInOne", "hudY", string(Preferred.Y))
+        api.WriteModSaveData("WhiskerTweaks", "hudX", string(Preferred.X))
+        api.WriteModSaveData("WhiskerTweaks", "hudY", string(Preferred.Y))
     }
 }
 

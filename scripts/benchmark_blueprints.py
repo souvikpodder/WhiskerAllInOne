@@ -43,7 +43,7 @@ cfg["settings"] = dict(moveSpeed=21, workSpeed=21, carryCap=21, treeChopSpeed=21
                        stoneMineSpeed=21, oreMineSpeed=21, woodYield=1.5, oreYield=1.5, stoneYield=1.5,
                        rockClearSpeed=3, cropGrowth=3, industrySpeed=3, researchSpeed=3,
                        earthworksStorage=231, earthworksSpeed=21)
-mod = u.get_default_object(u.load_class(None, "/Game/Mods/WhiskerAllInOne/BP_MapLoad.BP_MapLoad_C"))
+mod = u.get_default_object(u.load_class(None, "/Game/Mods/WhiskerTweaks/BP_MapLoad.BP_MapLoad_C"))
 sys = u.get_default_object(cls("ArcoSystems"))
 library = u.get_default_object(u.SystemLibrary)
 setref(mod, "Sys", sys)

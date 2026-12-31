@@ -4,8 +4,8 @@
 
 Run `.\scripts\build.ps1` (or inspect `dist/workshop/`) to verify the clean Workshop payload:
 
-- `dist/workshop/WhiskerAllInOne.pak`
-- `dist/workshop/WhiskerAllInOne.uplugin`
+- `dist/workshop/WhiskerTweaks.pak`
+- `dist/workshop/WhiskerTweaks.uplugin`
 - `dist/workshop/README.txt`
 - Preview image: `assets/icon.jpg` (`JPEG`, under Steam's 1 MB limit)
 
@@ -18,7 +18,7 @@ Run `.\scripts\build.ps1` (or inspect `dist/workshop/`) to verify the clean Work
 3. Run:
 
 ```powershell
-steamcmd +login <your_steam_username> +workshop_build_item "D:\Whiskerwood-Project\My-mods\WhiskerAllInOne\workshop.vdf" +quit
+steamcmd +login <your_steam_username> +workshop_build_item "D:\Whiskerwood-Project\My-mods\WhiskerTweaks\workshop.vdf" +quit
 ```
 
 4. After Steam creates the item, copy the new `publishedfileid` back into `workshop.vdf`, set visibility to **Public** (or **Friends Only** / **Hidden** while testing) on Steam Workshop, and add the screenshots from [the gallery](assets/gallery/).

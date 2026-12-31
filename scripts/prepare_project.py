@@ -1,4 +1,4 @@
-"""Prepare a private editor project for WhiskerAllInOne, leaving the modkit intact."""
+"""Prepare a private editor project for WhiskerTweaks, leaving the modkit intact."""
 
 import gzip
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 PATCH_35 = "f194eff303084911bcc81bc0c9f78fb9823278cc"
 SCHEMA = "Content/DynamicClasses/Whiskerwood-0.7.216.0.jmap.gz"
-MOD = "WhiskerAllInOne"
+MOD = "WhiskerTweaks"
 
 # Suzie creates editor stubs from the jmap. Expose only the pins used by the
 # mod without changing layout, serialization, or the game files.
@@ -103,7 +103,7 @@ def prepare(project):
                         ignore=shutil.ignore_patterns("Intermediate", "Saved"))
     for name in ("Whiskerwood.uproject", "GameInstallDirectory.txt"):
         shutil.copy2(project / name, build / name)
-    for path in [*source.glob("*.lm"), source / f"PAL_{MOD}.uasset", source / f"{MOD}.uplugin"]:
+    for path in [*source.glob("*.lm"), source / f"{MOD}.uplugin"]:
         shutil.copy2(path, dest / path.name)
 
     # WWModCook installs unconditionally. Keep that step in the build directory

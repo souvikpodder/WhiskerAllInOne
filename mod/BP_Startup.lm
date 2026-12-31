@@ -1,4 +1,4 @@
-blueprint BP_Startup : Actor at /Game/Mods/WhiskerAllInOne/BP_Startup
+blueprint BP_Startup : Actor at /Game/Mods/WhiskerTweaks/BP_Startup
 
 // Keep neutral definitions so older colonies can load and retire their saved
 // keys. No effect is spawned and no policy is activated by this version.
@@ -6,14 +6,19 @@ on ReceiveBeginPlay {
     let api = ModAPI.GetModAPI()
 
     let miningViews: array<string> = ["None", "All Ores"]
-    api.RegisterModOptions("WhiskerAllInOne.MiningView", "Whisker All-In-One - Starting ore highlight", miningViews, "None", "None keeps normal terrain colors when you open the mining tool. All Ores restores the game's dark survey view. You can still choose any ore while mining.")
+    // Seed the renamed preference from the previous version on first registration.
+    let initialView = api.ReadModOptionValue("WhiskerAllInOne.MiningView", "None")
+    if initialView != "All Ores" {
+        initialView = "None"
+    }
+    api.RegisterModOptions("WhiskerTweaks.MiningView", "Whisker Tweaks - Starting ore highlight", miningViews, initialView, "None keeps normal terrain colors when you open the mining tool. All Ores restores the game's dark survey view. You can still choose any ore while mining.")
 
     let strs: map<name, string> = {
-        "mod.whiskerallinone.title": "Whisker All-In-One",
-        "mod.whiskerallinone.desc": "Active global whisker multipliers from Whisker All-In-One.",
+        "mod.whiskerallinone.title": "Whisker Tweaks",
+        "mod.whiskerallinone.desc": "Active global whisker multipliers from Whisker Tweaks.",
         "worldeffect.whiskerallinone.desc": "Global whisker speed, carry capacity, and work productivity multipliers.",
-        "policy.whiskerallinone.title": "Whisker All-In-One",
-        "policy.whiskerallinone.desc": "Global whisker multipliers from Whisker All-In-One."
+        "policy.whiskerallinone.title": "Whisker Tweaks",
+        "policy.whiskerallinone.desc": "Global whisker multipliers from Whisker Tweaks."
     }
     api.AddNewStrings("en", strs)
 
@@ -61,5 +66,5 @@ on ReceiveBeginPlay {
     api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "informExpired", "False")
     api.WriteDataTableValue("WorldEffects", "policy.whiskerallinone", "negative", "False")
 
-    api.LogMessage("[WhiskerAllInOne] Startup okAddMod=" + string(okAddMod) + " okModSpd=" + string(okModSpd) + " okAddWe=" + string(okAddWe) + " okAddPol=" + string(okAddPol) + " okAddPolWe=" + string(okAddPolWe), true)
+    api.LogMessage("[WhiskerTweaks] Startup okAddMod=" + string(okAddMod) + " okModSpd=" + string(okModSpd) + " okAddWe=" + string(okAddWe) + " okAddPol=" + string(okAddPol) + " okAddPolWe=" + string(okAddPolWe), true)
 }

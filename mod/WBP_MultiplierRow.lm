@@ -1,4 +1,4 @@
-blueprint WBP_MultiplierRow : UserWidget at /Game/Mods/WhiskerAllInOne/WBP_MultiplierRow
+blueprint WBP_MultiplierRow : UserWidget at /Game/Mods/WhiskerTweaks/WBP_MultiplierRow
 
 setting bCanCallInitializedWithoutPlayerContext = true
 

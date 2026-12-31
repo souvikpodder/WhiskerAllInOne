@@ -1,10 +1,10 @@
-blueprint BP_MapLoad : Actor at /Game/Mods/WhiskerAllInOne/BP_MapLoad
+blueprint BP_MapLoad : Actor at /Game/Mods/WhiskerTweaks/BP_MapLoad
 
-use /Game/Mods/WhiskerAllInOne
+use /Game/Mods/WhiskerTweaks
 
 default PrimaryActorTick.bTickEvenWhenPaused = true
 
-var ModId: string = "WhiskerAllInOne"
+var ModId: string = "WhiskerTweaks"
 var IsReady: bool = false
 var IsPanelOpen: bool = false
 var SpeedApplied: bool = false
@@ -23,7 +23,7 @@ var KnownHarvest: set<Choppable>
 var KnownMines: set<Choppable>
 var PendingChops: array<Choppable>
 var YieldAPI: ModAPI
-var YieldStore: string = "WhiskerAllInOne.YieldCells"
+var YieldStore: string = "WhiskerTweaks.YieldCells"
 var YieldRecords: map<int, int>
 var YieldOwners: map<int, Choppable>
 var PartialOre: set<int>
@@ -98,7 +98,7 @@ on ReceiveBeginPlay {
     api.onLoadingFinished.bind(OnLoadingFinished)
     api.onOptionChanged.bind(OnMiningOptionChanged)
     api.onDayStart.bind(OnDayStart)
-    api.LogMessage("[WhiskerAllInOne] BP_MapLoad bound.", true)
+    api.LogMessage("[WhiskerTweaks] BP_MapLoad bound.", true)
 }
 
 on ReceiveEndPlay(reason: EEndPlayReason) {
@@ -146,16 +146,17 @@ private fn OnLoadingFinished() {
         Sys = GameplayStatics.GetActorOfClass(ArcoSystems)
     }
     if !KismetSystemLibrary.IsValid(Sys) {
-        ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] No colony systems available.", true)
+        ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] No colony systems available.", true)
         return
     }
     RetireLegacyModifiers()
     CaptureBaselines()
+    ImportPreviousSettings()
     LoadSavedSettings()
     // Standing crops and partially worked deposits are part of the save.
     FarmYieldApplied = Settings["cropYield"]
     YieldAPI = ModAPI.GetModAPI()
-    StartMiningClear = YieldAPI.ReadModOptionValue("WhiskerAllInOne.MiningView", "None") == "None"
+    StartMiningClear = YieldAPI.ReadModOptionValue("WhiskerTweaks.MiningView", "None") == "None"
     let controller = cast(GameplayStatics.GetPlayerController(0), PlayerController_Play)
     if KismetSystemLibrary.IsValid(controller) && KismetSystemLibrary.IsValidClass(controller.m_mineToolClass) {
         let template = cast(YieldAPI.LoadCdoOfClass(controller.m_mineToolClass), MineTool)
@@ -167,10 +168,10 @@ private fn OnLoadingFinished() {
     LoadingChops = true
     ApplyAllSettings()
     LoadingChops = false
-    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
+    ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] Baselines: crops=" + string(OrigCropGrowth.Length()) + " recipes=" + string(OrigRecipeTimes.Length()) + " unlocks=" + string(OrigUnlockCosts.Length()) + " choppables=" + string(OrigChopTime.Length()) + " slides=" + string(OrigSlideSpeed.Length()) + " elevs=" + string(OrigElevSpeed.Length()) + " terraCells=" + string(OrigTerraformWorkTime.Length()), true)
     MountUI()
     IsReady = true
-    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Direct stats ready. Speed=" + string(Settings["moveSpeed"]) + " carry=" + string(Settings["carryCap"]) + " work=" + string(Settings["workSpeed"]) + " penalty=" + string(Settings["debuffScale"]), true)
+    ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] Direct stats ready. Speed=" + string(Settings["moveSpeed"]) + " carry=" + string(Settings["carryCap"]) + " work=" + string(Settings["workSpeed"]) + " penalty=" + string(Settings["debuffScale"]), true)
 }
 
 private fn MountUI() {
@@ -213,6 +214,36 @@ private fn SetPanelOpen(open: bool) {
     }
     // Leave Space and other gameplay shortcuts with the player's current bindings.
     WidgetBlueprintLibrary.SetFocusToGameViewport()
+}
+
+// Only read the old namespaces. Never overwrite newer values or re-import
+// cleared yield records on later loads. Retry incomplete copies on next load.
+private fn CopyPreviousStore(oldId: string, newId: string) -> bool {
+    let api = ModAPI.GetModAPI()
+    for key in api.ListModSaveDataKeys(oldId) {
+        if !api.HasModSaveData(newId, key) {
+            let saved = api.ReadModSaveData(oldId, key, "")
+            let copied = api.WriteModSaveData(newId, key, saved)
+            if !copied {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+private fn ImportPreviousSettings() {
+    let api = ModAPI.GetModAPI()
+    if api.HasModSaveData(ModId, "imported1111") {
+        return
+    }
+    let preferences = CopyPreviousStore("WhiskerAllInOne", ModId)
+    let yields = CopyPreviousStore("WhiskerAllInOne.YieldCells", YieldStore)
+    if preferences && yields {
+        api.WriteModSaveData(ModId, "imported1111", "1")
+    } else {
+        api.LogMessage("[WhiskerTweaks] Incomplete settings import. Will retry on load.", true)
+    }
 }
 
 private fn LoadSavedSettings() {
@@ -259,7 +290,7 @@ private fn OnSettingChanged(key: string, val: float) {
     }
     Settings.Add(key, val)
     SaveSetting(key, val)
-    ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Setting changed: " + key + " = " + string(val), true)
+    ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] Setting changed: " + key + " = " + string(val), true)
     ApplyCategory(key)
 }
 
@@ -393,7 +424,7 @@ private fn CaptureBaselines() {
         OrigExtCropGrowth = float(Sys.m_terrain.ExternalCropGrowthModifier)
         LastCropGrowth = OrigExtCropGrowth
         OrigNutrientRecoveryYears = float(Sys.m_terrain.FarmCropConfig.YearsForFullNutrientRecovery)
-        api.LogMessage("[WhiskerAllInOne] Terrain: yield=" + string(OrigTerrainCropYield) + " extGrowth=" + string(OrigExtCropGrowth) + " recoveryYrs=" + string(OrigNutrientRecoveryYears) + " farmCells=" + string(Sys.m_terrain.FarmCells.Length()) + " agents=" + string(Sys.m_worldMeta.Population.agents.Length()) + " camps=" + string(Sys.m_worldMeta.m_terraformCamps.Length()) + " dumps=" + string(Sys.m_worldMeta.m_stoneDumps.Length()) + " inds=" + string(Sys.m_worldMeta.industries_components.Length()), true)
+        api.LogMessage("[WhiskerTweaks] Terrain: yield=" + string(OrigTerrainCropYield) + " extGrowth=" + string(OrigExtCropGrowth) + " recoveryYrs=" + string(OrigNutrientRecoveryYears) + " farmCells=" + string(Sys.m_terrain.FarmCells.Length()) + " agents=" + string(Sys.m_worldMeta.Population.agents.Length()) + " camps=" + string(Sys.m_worldMeta.m_terraformCamps.Length()) + " dumps=" + string(Sys.m_worldMeta.m_stoneDumps.Length()) + " inds=" + string(Sys.m_worldMeta.industries_components.Length()), true)
     }
 }
 
@@ -883,7 +914,7 @@ private fn ApplyPendingPreview() {
 }
 
 private fn OnMiningOptionChanged(optionId: string, value: string) {
-    if IsReady && optionId == "WhiskerAllInOne.MiningView" {
+    if IsReady && optionId == "WhiskerTweaks.MiningView" {
         StartMiningClear = value == "None"
         // A preference change only applies to the next opening.
         HandledMineTool = GameplayStatics.GetActorOfClass(MineTool)
@@ -927,7 +958,7 @@ private fn CheckMiningView() {
         YieldTool.HandleHudAction(HudAction(action: "setEntryIndex", paramInt: 0))
         if !LoggedMiningView && KismetSystemLibrary.IsValid(YieldAPI) {
             LoggedMiningView = true
-            YieldAPI.LogMessage("[WhiskerAllInOne] Mining start filter after selecting None (0): " + string(YieldTool.m_surveyorInfo.currentButtonIdx), true)
+            YieldAPI.LogMessage("[WhiskerTweaks] Mining start filter after selecting None (0): " + string(YieldTool.m_surveyorInfo.currentButtonIdx), true)
         }
     }
 }
@@ -1425,11 +1456,11 @@ private fn UpdateLadderClimbs() {
             let released = cast(ladder, AgentTraversable).ForceReleaseAgent(ag)
             if released && !LoggedClimbExit {
                 LoggedClimbExit = true
-                ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Ladder exit completed at " + string(mult) + "x.", true)
+                ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] Ladder exit completed at " + string(mult) + "x.", true)
             }
             if !released && !LoggedClimbFailure {
                 LoggedClimbFailure = true
-                ModAPI.GetModAPI().LogMessage("[WhiskerAllInOne] Ladder exit declined by game.", true)
+                ModAPI.GetModAPI().LogMessage("[WhiskerTweaks] Ladder exit declined by game.", true)
             }
         }
     }

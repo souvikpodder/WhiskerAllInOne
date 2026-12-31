@@ -1,4 +1,4 @@
-# Slider checks for All-In-One 1.1.11
+# Slider checks for Whisker Tweaks 1.1.12
 
 Checked against Whiskerwood 0.7.216.0. The editor tests construct the compiled panel, check the 23 setting keys and their ranges, and exercise dragging and row resets. They also run the compiled effect functions on in-memory objects. The mining, Earthworks and plant tests use game templates. Production, research and education calculations use the shipped tables.
 

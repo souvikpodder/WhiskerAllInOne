@@ -8,11 +8,17 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ProjectDir = (Resolve-Path -LiteralPath $ProjectDir).Path
-$BuildDir = Join-Path $ProjectDir "Intermediate\WhiskerAllInOne"
+$BuildDir = Join-Path $ProjectDir "Intermediate\WhiskerTweaks"
 $ProjectFile = Join-Path $BuildDir "Whiskerwood.uproject"
 $LoomExe = Join-Path $BuildDir "Plugins\Loom\Binaries\ThirdParty\Loom\Win64\loom.exe"
-$InstalledDir = Join-Path $env:LOCALAPPDATA "Whiskerwood\Saved\mods\WhiskerAllInOne"
+$InstalledDir = Join-Path $env:LOCALAPPDATA "Whiskerwood\Saved\mods\WhiskerTweaks"
 $StageDir = Join-Path $RepoRoot "dist\workshop"
+if (Test-Path -LiteralPath $StageDir) {
+    $unexpected = Get-ChildItem -LiteralPath $StageDir -Force | Where-Object {
+        $_.Name -notin 'WhiskerTweaks.pak', 'WhiskerTweaks.uplugin', 'README.txt'
+    }
+    if ($unexpected) { throw "Move the previous Workshop payload out of $StageDir before staging Whisker Tweaks." }
+}
 
 function Invoke-WhiskerCommandlet([string]$Name, [string[]]$Options) {
     Write-Host "Running $Name..."
@@ -23,6 +29,10 @@ function Invoke-WhiskerCommandlet([string]$Name, [string[]]$Options) {
 & python (Join-Path $PSScriptRoot "prepare_project.py") $ProjectDir
 if ($LASTEXITCODE -ne 0) { throw "Failed to prepare the editor project" }
 
+if (!(Test-Path -LiteralPath (Join-Path $BuildDir "Content\Mods\WhiskerTweaks\PAL_WhiskerTweaks.uasset"))) {
+    $Label = Join-Path $PSScriptRoot "create_label.py"
+    Invoke-WhiskerCommandlet "PythonScript" @("-nullrhi", "-script=$Label")
+}
 # LoomBuild generates the private schema on a clean build and checks all sources.
 Invoke-WhiskerCommandlet "LoomBuild" @("-nullrhi")
 & $LoomExe check --project $BuildDir --json
@@ -32,15 +42,15 @@ $Tests = Join-Path $PSScriptRoot "test_blueprints.py"
 Invoke-WhiskerCommandlet "PythonScript" @("-nullrhi", "-script=$Tests")
 if ($SkipCook) { return }
 
-Invoke-WhiskerCommandlet "WWModCook" @("-Mod=WhiskerAllInOne")
+Invoke-WhiskerCommandlet "WWModCook" @("-Mod=WhiskerTweaks")
 # A mod-only project can put unrelated engine files in its first chunk.
 # Pack just the cooked asset pairs and verify the game's expected mount point.
 $UnrealPak = Join-Path (Split-Path -Parent $UECmd) "UnrealPak.exe"
-$AssetDir = Join-Path $BuildDir "Saved\Cooked\Windows\Whiskerwood\Content\Mods\WhiskerAllInOne"
-$Mount = "../../../Whiskerwood/Content/Mods/WhiskerAllInOne/"
+$AssetDir = Join-Path $BuildDir "Saved\Cooked\Windows\Whiskerwood\Content\Mods\WhiskerTweaks"
+$Mount = "../../../Whiskerwood/Content/Mods/WhiskerTweaks/"
 $Response = Join-Path $BuildDir "ModFiles.txt"
 # UnrealPak refuses to overwrite a previous output, including a failed build.
-$Pak = Join-Path $BuildDir ("WhiskerAllInOne-" + [guid]::NewGuid().ToString("N") + ".pak")
+$Pak = Join-Path $BuildDir ("WhiskerTweaks-" + [guid]::NewGuid().ToString("N") + ".pak")
 $Files = foreach ($Source in Get-ChildItem -LiteralPath (Join-Path $RepoRoot "mod") -Filter "*.lm" -File) {
     foreach ($Ext in ".uasset", ".uexp") {
         $Asset = Get-Item -LiteralPath (Join-Path $AssetDir ($Source.BaseName + $Ext))
@@ -60,19 +70,23 @@ if ($LASTEXITCODE -ne 0 -or !($Listing -match [regex]::Escape('mount point "' + 
 if ($LASTEXITCODE -ne 0) { throw "Pak integrity check failed" }
 
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
-Move-Item -LiteralPath $Pak -Destination (Join-Path $StageDir "WhiskerAllInOne.pak") -Force
-Copy-Item -LiteralPath (Join-Path $RepoRoot "mod\WhiskerAllInOne.uplugin") -Destination $StageDir -Force
+Move-Item -LiteralPath $Pak -Destination (Join-Path $StageDir "WhiskerTweaks.pak") -Force
+Copy-Item -LiteralPath (Join-Path $RepoRoot "mod\WhiskerTweaks.uplugin") -Destination $StageDir -Force
 Copy-Item -LiteralPath (Join-Path $RepoRoot "mod\README.txt") -Destination $StageDir -Force
 Write-Host "Staged Steam Workshop payload at $StageDir"
 Get-ChildItem -LiteralPath $StageDir | Format-Table Name, Length, LastWriteTime
 
 if (!$StageOnly) {
+    $previous = Join-Path (Split-Path -Parent $InstalledDir) 'WhiskerAllInOne\WhiskerAllInOne.pak'
+    if (Test-Path -LiteralPath $previous) {
+        throw "Build staged. Move the previous local mod folder out of Saved\mods before installing Whisker Tweaks."
+    }
     if (Get-Process -Name "Whiskerwood-Win64-Shipping" -ErrorAction SilentlyContinue) {
         throw "Build staged. Close Whiskerwood before installing the new package."
     }
     New-Item -ItemType Directory -Force -Path $InstalledDir | Out-Null
-    foreach ($File in "WhiskerAllInOne.pak", "WhiskerAllInOne.uplugin") {
+    foreach ($File in "WhiskerTweaks.pak", "WhiskerTweaks.uplugin") {
         Copy-Item -LiteralPath (Join-Path $StageDir $File) -Destination $InstalledDir -Force
     }
-    Write-Host "Installed WhiskerAllInOne at $InstalledDir"
+    Write-Host "Installed WhiskerTweaks at $InstalledDir"
 }

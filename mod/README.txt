@@ -1,5 +1,11 @@
-Whisker All-In-One Tweaks v1.1.11
+Whisker Tweaks v1.1.12
 Whiskerwood / Unreal Engine 5.8 / Official .pak Mod
+
+Upgrading from 1.1.11 or earlier
+Keep your existing Workshop subscription. If you installed a separate
+local copy, remove it before launching. Back up your colony before upgrading.
+The mod imports previous colony settings, button position and yield records
+when you load the colony. Save the colony to keep the imported values.
 
 Features:
 - Click Tweaks [F8] to open or close the panel. Left-drag the button to move it.
@@ -13,7 +19,7 @@ Features:
 Mining view:
 The Mine Tool opens with None selected so the terrain keeps its normal colors.
 Select All Ores or a specific ore to enable the survey view until you close the tool.
-To restore the game's default, choose All Ores in Settings > Mods > Whisker All-In-One - Starting ore highlight.
+To restore the game's default, choose All Ores in Settings > Mods > Whisker Tweaks - Starting ore highlight.
 
 Sliders:
 [WHISKERS]
